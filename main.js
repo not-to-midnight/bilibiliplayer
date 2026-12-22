@@ -1,0 +1,235 @@
+// B 站音乐管理器 — Electron 主进程
+// 职责：窗口、B站 API 代理（带登录 Cookie）、歌单持久化
+const { app, BrowserWindow, ipcMain, dialog, shell, session, Menu } = require('electron')
+const fs = require('fs')
+const path = require('path')
+
+const DATA_FILE = path.join(app.getPath('userData'), 'bili-music-data.json')
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+const HEADERS = { 'User-Agent': UA, 'Referer': 'https://www.bilibili.com/' }
+
+let win
+
+function installMediaHeaders() {
+  // B 站媒体直链要求 Referer/UA，否则渲染进程加载会被拒
+  session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ['*://*.bilivideo.com/*', '*://*.bilibili.com/*'] }, (details, cb) => {
+    const h = { ...details.requestHeaders }
+    h['Referer'] = 'https://www.bilibili.com/'
+    h['User-Agent'] = UA
+    cb({ requestHeaders: h })
+  })
+}
+
+function createWindow() {
+  installMediaHeaders()
+  win = new BrowserWindow({
+    width: 1180, height: 760, minWidth: 900, minHeight: 600,
+    title: 'B 站音乐', backgroundColor: '#12141a',
+    webPreferences: { nodeIntegration: false, contextIsolation: true, preload: path.join(__dirname, 'preload.js') },
+  })
+  win.loadFile('index.html')
+}
+app.whenReady().then(() => { Menu.setApplicationMenu(null); createWindow() })
+app.on('window-all-closed', () => app.quit())
+
+// ---- 数据持久化 ----
+function loadData() {
+  try { return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')) }
+  catch { return { cookie: '', mid: '', playlists: [], activeId: '', mvList: [] } }
+}
+function saveData(d) { fs.writeFileSync(DATA_FILE, JSON.stringify(d, null, 2)) }
+
+// ---- B 站 API ----
+async function bili(url, cookie) {
+  const headers = { ...HEADERS }
+  if (cookie) headers.Cookie = cookie
+  const r = await fetch(url, { headers })
+  const j = await r.json()
+  if (j.code !== 0) throw new Error(`B站接口返回 ${j.code}: ${j.message}`)
+  return j.data
+}
+
+// 获取收藏夹列表（需要 mid + cookie）
+async function favFolders(mid, cookie) {
+  const d = await bili(`https://api.bilibili.com/x/v3/fav/folder/created/list-all?up_mid=${mid}`, cookie)
+  return (d?.list || []).map(f => ({ ...f, mediaCount: f.media_count ?? f.mediaCount ?? 0 }))
+}
+
+// 获取收藏夹里的视频（自动翻页直到取完）
+async function favItems(pid, cookie) {
+  const all = []
+  for (let page = 1; page <= 50; page++) {
+    const d = await bili(`https://api.bilibili.com/x/v3/fav/resource/list?media_id=${pid}&pn=${page}&ps=40&platform=web`, cookie)
+    const medias = d?.medias || []
+    for (const m of medias) all.push({
+      bvid: m.bvid, cid: 0, title: m.title, author: m.owner?.name || '', duration: m.duration || 0,
+      cover: m.cover || '', favId: String(pid),
+    })
+    if (medias.length < 40) break // 最后一页
+  }
+  return { items: all }
+}
+
+// 解析播放地址：fnval=0 返回带声音的 mp4（durl），音频/MV 共用
+async function playUrl(bvid, cid, cookie) {
+  const d = await bili(`https://api.bilibili.com/x/player/playurl?bvid=${bvid}&cid=${cid}&qn=64&fnval=0&fourk=0`, cookie)
+  const durl = d?.durl?.[0]
+  if (!durl?.url) throw new Error('未获取到播放地址（可能需要登录或该视频不可播）')
+  return { url: durl.url, backup: d?.durl?.[0]?.backup_url || [] }
+}
+
+// ---- IPC ----
+ipcMain.handle('get-data', () => loadData())
+ipcMain.handle('save-data', (_e, d) => { saveData(d) })
+
+ipcMain.handle('login-check', async () => {
+  const d = loadData()
+  if (!d.cookie) return { ok: false, msg: '未设置 Cookie' }
+  try {
+    // 用 nav 接口验证 cookie 和数据
+    const info = await bili('https://api.bilibili.com/x/web-interface/nav', d.cookie)
+    if (!info.isLogin) return { ok: false, msg: 'Cookie 无效或未登录' }
+    d.mid = String(info.mid)
+    saveData(d)
+    return { ok: true, mid: info.mid, name: info.uname }
+  } catch (e) { return { ok: false, msg: e.message } }
+})
+
+ipcMain.handle('set-cookie', async (_e, cookie) => {
+  const d = loadData()
+  d.cookie = cookie.trim()
+  saveData(d)
+  return d.cookie
+})
+
+ipcMain.handle('list-folders', async () => {
+  const d = loadData()
+  return await favFolders(d.mid, d.cookie)
+})
+
+ipcMain.handle('import-folder', async (_e, folder) => {
+  const d = loadData()
+  const { items } = await favItems(folder.id, d.cookie)
+  // 逐条补 cid；多 P 视频按 pages 展开成多首歌（每首用分 P 的 cid/标题/时长）
+  const enriched = []
+  for (const it of items) {
+    try {
+      const v = await bili(`https://api.bilibili.com/x/web-interface/view?bvid=${it.bvid}`, d.cookie)
+      const author = v.owner?.name || it.author
+      const cover = v.pic || it.cover
+      const pages = v.pages || []
+      if (pages.length > 1) {
+        for (const pg of pages) {
+          enriched.push({
+            bvid: it.bvid, cid: pg.cid,
+            title: pages.length > 1 ? `${v.title || it.title} - P${pg.page} ${pg.part || ''}`.trim() : (v.title || it.title),
+            author, cover, duration: pg.duration || 0, favId: String(folder.id),
+            page: pg.page, from: 'multi',
+          })
+        }
+      } else {
+        enriched.push({ ...it, cid: v.cid, title: v.title || it.title, author, cover, duration: v.duration || it.duration })
+      }
+    } catch { enriched.push(it) }
+  }
+  const pl = { id: String(folder.id), name: folder.title, count: enriched.length, songs: enriched }
+  const idx = d.playlists.findIndex(p => p.id === pl.id)
+  if (idx >= 0) d.playlists[idx] = pl; else d.playlists.push(pl)
+  saveData(d)
+  return pl
+})
+
+ipcMain.handle('remove-playlist', async (_e, id) => {
+  const d = loadData()
+  d.playlists = d.playlists.filter(p => p.id !== id)
+  saveData(d)
+  return d.playlists
+})
+
+ipcMain.handle('play-url', async (_e, { bvid, cid }) => {
+  const d = loadData()
+  return await playUrl(bvid, cid, d.cookie)
+})
+
+// MV 列表：把 MV 也作为可管理项持久化
+ipcMain.handle('add-mv', async (_e, song) => {
+  const d = loadData()
+  d.mvList = d.mvList || []
+  if (!d.mvList.some(m => m.bvid === song.bvid)) d.mvList.push(song)
+  saveData(d)
+  return d.mvList
+})
+ipcMain.handle('remove-mv', async (_e, bvid) => {
+  const d = loadData(); d.mvList = (d.mvList || []).filter(m => m.bvid !== bvid)
+  saveData(d); return d.mvList
+})
+
+ipcMain.handle('open-external', (_e, url) => shell.openExternal(url))
+
+// ---- 扫码登录 ----
+const QR_HEADERS = { 'User-Agent': UA, 'Referer': 'https://passport.bilibili.com/login', 'Origin': 'https://passport.bilibili.com' }
+const LOGIN_LOG = path.join(app.getPath('userData'), 'qr-login.log')
+function qrlog(msg){ try { fs.appendFileSync(LOGIN_LOG, `[${new Date().toISOString()}] ${msg}\n`) } catch {} }
+function collectSetCookies(r){
+  const out = {}
+  const list = typeof r.headers.getSetCookie === 'function' ? r.headers.getSetCookie() : []
+  for (const line of list) {
+    const pair = line.split(';')[0], i = pair.indexOf('=')
+    if (i > 0) { const k = pair.slice(0,i).trim(), v = pair.slice(i+1).trim(); if (k && v) out[k] = v }
+  }
+  return out
+}
+let qrSessionCookies = {} // generate 时服务端下的 buvid 等，poll 必须带上
+ipcMain.handle('qr-generate', async () => {
+  const r = await fetch('https://passport.bilibili.com/x/passport-login/web/qrcode/generate', { headers: QR_HEADERS })
+  qrSessionCookies = collectSetCookies(r)
+  const j = await r.json()
+  qrlog(`generate code=${j.code} cookies=${Object.keys(qrSessionCookies).join(',')}`)
+  if (j.code !== 0) throw new Error(`生成二维码失败：${j.code} ${j.message}`)
+  return j.data // { url, qrcode_key }
+})
+ipcMain.handle('qr-poll', async (_e, qrcode_key) => {
+  const h = { ...QR_HEADERS }
+  if (Object.keys(qrSessionCookies).length) h.Cookie = Object.entries(qrSessionCookies).map(([k,v])=>`${k}=${v}`).join('; ')
+  const r = await fetch(`https://passport.bilibili.com/x/passport-login/web/qrcode/poll?qrcode_key=${qrcode_key}`, { headers: h })
+  const newCookies = collectSetCookies(r)
+  Object.assign(qrSessionCookies, newCookies)
+  const j = await r.json()
+  const d = j.data || {}
+  qrlog(`poll outer=${j.code} code=${d.code} msg=${d.message} url=${(d.url||'').slice(0,120)} setcookies=${Object.keys(newCookies).join(',')}`)
+  if (j.code !== 0) return { status: 'error', message: `接口异常 ${j.code}: ${j.message}` }
+  if (d.code === 86101) return { status: 'waiting', message: '请使用 B 站 App 扫码' }
+  if (d.code === 86090) return { status: 'scanned', message: '已扫码，请在手机上确认' }
+  if (d.code === 86038) return { status: 'expired', message: '二维码已过期，请刷新' }
+  if (d.code === 0) {
+    const cookies = { ...newCookies, ...qrSessionCookies }
+    // SESSDATA 可能在 query/hash，直接对整串正则提取
+    const urlStr = d.url || ''
+    for (const k of ['SESSDATA', 'bili_jct', 'DedeUserID', 'sid']) {
+      const m = urlStr.match(new RegExp('[?&#]' + k + '=([^&#]+)'))
+      if (m) cookies[k] = decodeURIComponent(m[1])
+    }
+    // 若 url 里没有 SESSDATA，请求一次该 url，从响应头拿 Set-Cookie
+    if (!cookies.SESSDATA && urlStr.startsWith('http')) {
+      try {
+        const rr = await fetch(urlStr, { headers: QR_HEADERS, redirect: 'manual' })
+        Object.assign(cookies, collectSetCookies(rr))
+        qrlog(`fallback fetch url cookies=${Object.keys(collectSetCookies(rr)).join(',')}`)
+      } catch (e) { qrlog(`fallback fetch err ${e.message}`) }
+    }
+    qrlog(`success cookies: ${Object.keys(cookies).join(',')} SESSDATA=${cookies.SESSDATA ? 'yes' : 'no'}`)
+    if (!cookies.SESSDATA) return { status: 'error', message: `未获取到 SESSDATA（日志已存 ${path.basename(LOGIN_LOG)}），请手动输入 Cookie` }
+    const cookie = Object.entries(cookies).map(([k, v]) => `${k}=${v}`).join('; ')
+    const d2 = loadData(); d2.cookie = cookie
+    if (cookies.DedeUserID) d2.mid = cookies.DedeUserID
+    saveData(d2) // 先落盘，避免 nav 校验波动丢掉已拿到的登录态
+    let name = 'B 站用户'
+    try {
+      const info = await bili('https://api.bilibili.com/x/web-interface/nav', cookie)
+      if (info.isLogin) { d2.mid = String(info.mid); name = info.uname }
+    } catch {}
+    saveData(d2)
+    return { status: 'ok', name, mid: d2.mid }
+  }
+  return { status: 'error', message: d.message || `未知状态 ${d.code}` }
+})
