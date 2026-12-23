@@ -1,3 +1,4 @@
 @echo off
 cd /d "%~dp0"
-start "" "node_modules\electron\dist\electron.exe" .
+set "ELECTRON_RUN_AS_NODE="
+start "" "dist\electron.exe" .

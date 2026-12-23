@@ -3,11 +3,15 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, session, Menu } = require('electron')
 const fs = require('fs')
 const path = require('path')
+const { DataStore, PlaybackResolver, mapLimit } = require('./performance.cjs')
+const { trackWindowActivity } = require('./window-activity.cjs')
 
 const DATA_FILE = path.join(app.getPath('userData'), 'bili-music-data.json')
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
 const HEADERS = { 'User-Agent': UA, 'Referer': 'https://www.bilibili.com/' }
 
+const store = new DataStore(DATA_FILE)
+const resolver = new PlaybackResolver(bili)
 let win
 
 function installMediaHeaders() {
@@ -27,23 +31,29 @@ function createWindow() {
     title: 'B 站音乐', backgroundColor: '#12141a',
     webPreferences: { nodeIntegration: false, contextIsolation: true, preload: path.join(__dirname, 'preload.js') },
   })
-  win.loadFile('index.html')
+  win.loadFile(path.join(__dirname, 'index.html'))
+  trackWindowActivity(win)
 }
 app.whenReady().then(() => { Menu.setApplicationMenu(null); createWindow() })
 app.on('window-all-closed', () => app.quit())
+let quitting = false
+app.on('before-quit', event => {
+  if (quitting) return
+  event.preventDefault()
+  quitting = true
+  store.flush().catch(error => console.error('保存失败:', error.message)).finally(() => app.quit())
+})
 
 // ---- 数据持久化 ----
-function loadData() {
-  try { return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')) }
-  catch { return { cookie: '', mid: '', playlists: [], activeId: '', mvList: [] } }
-}
-function saveData(d) { fs.writeFileSync(DATA_FILE, JSON.stringify(d, null, 2)) }
+async function loadData() { return store.load() }
+async function saveData(d) { return store.save(d) }
 
 // ---- B 站 API ----
 async function bili(url, cookie) {
   const headers = { ...HEADERS }
   if (cookie) headers.Cookie = cookie
-  const r = await fetch(url, { headers })
+  const r = await fetch(url, { headers, signal: AbortSignal.timeout(15000) })
+  if (!r.ok) throw new Error(`HTTP ${r.status}`)
   const j = await r.json()
   if (j.code !== 0) throw new Error(`B站接口返回 ${j.code}: ${j.message}`)
   return j.data
@@ -71,48 +81,67 @@ async function favItems(pid, cookie) {
 }
 
 // 解析播放地址：fnval=0 返回带声音的 mp4（durl），音频/MV 共用
-async function playUrl(bvid, cid, cookie) {
-  const d = await bili(`https://api.bilibili.com/x/player/playurl?bvid=${bvid}&cid=${cid}&qn=64&fnval=0&fourk=0`, cookie)
-  const durl = d?.durl?.[0]
-  if (!durl?.url) throw new Error('未获取到播放地址（可能需要登录或该视频不可播）')
-  return { url: durl.url, backup: d?.durl?.[0]?.backup_url || [] }
+async function playUrl(bvid, cid, cookie, mode = 'video') {
+  return resolver.resolve(bvid, cid, cookie, mode)
 }
 
 // ---- IPC ----
-ipcMain.handle('get-data', () => loadData())
-ipcMain.handle('save-data', (_e, d) => { saveData(d) })
+const playlistSummaries = playlists => playlists.map(({ songs, ...info }) => info)
+ipcMain.handle('get-data', async () => {
+  const d = await loadData()
+  return { ...d, playlists: playlistSummaries(d.playlists) }
+})
+ipcMain.handle('get-playlist', async (_e, id) => {
+  const d = await loadData()
+  return d.playlists.find(p => p.id === id)?.songs || []
+})
+ipcMain.handle('save-data', async (_e, value) => {
+  const d = await loadData()
+  // The main process owns the library; stale renderer state cannot overwrite imports or login.
+  if (typeof value.activeId === 'string') d.activeId = value.activeId
+  await saveData(d)
+})
+ipcMain.handle('set-active', async (_e, id) => {
+  const d = await loadData()
+  if (d.activeId === id) return
+  d.activeId = String(id || '')
+  await saveData(d)
+})
 
 ipcMain.handle('login-check', async () => {
-  const d = loadData()
+  const d = await loadData()
   if (!d.cookie) return { ok: false, msg: '未设置 Cookie' }
   try {
     // 用 nav 接口验证 cookie 和数据
     const info = await bili('https://api.bilibili.com/x/web-interface/nav', d.cookie)
     if (!info.isLogin) return { ok: false, msg: 'Cookie 无效或未登录' }
-    d.mid = String(info.mid)
-    saveData(d)
+    if (d.mid !== String(info.mid)) {
+      d.mid = String(info.mid)
+      await saveData(d)
+    }
     return { ok: true, mid: info.mid, name: info.uname }
   } catch (e) { return { ok: false, msg: e.message } }
 })
 
 ipcMain.handle('set-cookie', async (_e, cookie) => {
-  const d = loadData()
+  const d = await loadData()
   d.cookie = cookie.trim()
-  saveData(d)
+  resolver.clear()
+  await saveData(d)
   return d.cookie
 })
 
 ipcMain.handle('list-folders', async () => {
-  const d = loadData()
+  const d = await loadData()
   return await favFolders(d.mid, d.cookie)
 })
 
 ipcMain.handle('import-folder', async (_e, folder) => {
-  const d = loadData()
+  const d = await loadData()
   const { items } = await favItems(folder.id, d.cookie)
   // 逐条补 cid；多 P 视频按 pages 展开成多首歌（每首用分 P 的 cid/标题/时长）
-  const enriched = []
-  for (const it of items) {
+  const groups = await mapLimit(items, 3, async it => {
+    const enriched = []
     try {
       const v = await bili(`https://api.bilibili.com/x/web-interface/view?bvid=${it.bvid}`, d.cookie)
       const author = v.owner?.name || it.author
@@ -131,37 +160,43 @@ ipcMain.handle('import-folder', async (_e, folder) => {
         enriched.push({ ...it, cid: v.cid, title: v.title || it.title, author, cover, duration: v.duration || it.duration })
       }
     } catch { enriched.push(it) }
-  }
+    return enriched
+  })
+  const enriched = groups.flat()
   const pl = { id: String(folder.id), name: folder.title, count: enriched.length, songs: enriched }
   const idx = d.playlists.findIndex(p => p.id === pl.id)
   if (idx >= 0) d.playlists[idx] = pl; else d.playlists.push(pl)
-  saveData(d)
+  await saveData(d)
   return pl
 })
 
 ipcMain.handle('remove-playlist', async (_e, id) => {
-  const d = loadData()
+  const d = await loadData()
   d.playlists = d.playlists.filter(p => p.id !== id)
-  saveData(d)
-  return d.playlists
+  await saveData(d)
+  return playlistSummaries(d.playlists)
 })
 
-ipcMain.handle('play-url', async (_e, { bvid, cid }) => {
-  const d = loadData()
-  return await playUrl(bvid, cid, d.cookie)
+ipcMain.handle('play-url', async (_e, { bvid, cid, mode = 'video' }) => {
+  const d = await loadData()
+  if (!cid) {
+    const info = await bili(`https://api.bilibili.com/x/web-interface/view?bvid=${encodeURIComponent(bvid)}`, d.cookie)
+    cid = info.cid
+  }
+  return await playUrl(bvid, cid, d.cookie, mode)
 })
 
 // MV 列表：把 MV 也作为可管理项持久化
 ipcMain.handle('add-mv', async (_e, song) => {
-  const d = loadData()
+  const d = await loadData()
   d.mvList = d.mvList || []
   if (!d.mvList.some(m => m.bvid === song.bvid)) d.mvList.push(song)
-  saveData(d)
+  await saveData(d)
   return d.mvList
 })
 ipcMain.handle('remove-mv', async (_e, bvid) => {
-  const d = loadData(); d.mvList = (d.mvList || []).filter(m => m.bvid !== bvid)
-  saveData(d); return d.mvList
+  const d = await loadData(); d.mvList = (d.mvList || []).filter(m => m.bvid !== bvid)
+  await saveData(d); return d.mvList
 })
 
 ipcMain.handle('open-external', (_e, url) => shell.openExternal(url))
@@ -220,15 +255,16 @@ ipcMain.handle('qr-poll', async (_e, qrcode_key) => {
     qrlog(`success cookies: ${Object.keys(cookies).join(',')} SESSDATA=${cookies.SESSDATA ? 'yes' : 'no'}`)
     if (!cookies.SESSDATA) return { status: 'error', message: `未获取到 SESSDATA（日志已存 ${path.basename(LOGIN_LOG)}），请手动输入 Cookie` }
     const cookie = Object.entries(cookies).map(([k, v]) => `${k}=${v}`).join('; ')
-    const d2 = loadData(); d2.cookie = cookie
+    resolver.clear()
+    const d2 = await loadData(); d2.cookie = cookie
     if (cookies.DedeUserID) d2.mid = cookies.DedeUserID
-    saveData(d2) // 先落盘，避免 nav 校验波动丢掉已拿到的登录态
+    await saveData(d2) // 先落盘，避免 nav 校验波动丢掉已拿到的登录态
     let name = 'B 站用户'
     try {
       const info = await bili('https://api.bilibili.com/x/web-interface/nav', cookie)
       if (info.isLogin) { d2.mid = String(info.mid); name = info.uname }
     } catch {}
-    saveData(d2)
+    await saveData(d2)
     return { status: 'ok', name, mid: d2.mid }
   }
   return { status: 'error', message: d.message || `未知状态 ${d.code}` }

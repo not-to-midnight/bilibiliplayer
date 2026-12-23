@@ -75,7 +75,10 @@
   .sidebar .foot{padding:14px;text-align:center;color:#a8adba;font-size:10px;letter-spacing:1px}
 
   .content{flex:1;display:flex;flex-direction:column;min-width:0;margin:4px 0 8px;position:relative}
-  .toolbar{display:flex;align-items:center;gap:14px;padding:14px 20px 10px}
+  .toolbar{display:flex;align-items:center;gap:14px;min-height:66px;padding:14px 20px}
+  .toolbar .search-wrap{flex:1;min-width:100px;max-width:260px}
+  .toolbar .search-wrap input{width:100%}
+  .toolbar .hint{white-space:nowrap;flex-shrink:0}
   .search-wrap{position:relative}
   .search-wrap input{width:260px;padding-left:38px}
   .search-wrap::before{content:"🔍";position:absolute;left:13px;top:50%;transform:translateY(-50%);font-size:13px;opacity:.6}
@@ -107,19 +110,19 @@
   .eq{display:inline-flex;gap:2px;align-items:flex-end;height:13px;margin-left:8px}
   .eq i{width:2px;background:linear-gradient(var(--pink),var(--blue));border-radius:2px;animation:eq .9s ease-in-out infinite alternate}
   .eq i:nth-child(1){height:6px}.eq i:nth-child(2){height:12px;animation-delay:.2s}.eq i:nth-child(3){height:8px;animation-delay:.4s}
-  @keyframes eq{from{height:3px}to{height:13px}}
+  @keyframes eq{from{transform:scaleY(.3)}to{transform:scaleY(1)}}
   .empty{padding:70px 20px;text-align:center;color:#8a90a0}
   .empty .note{font-size:64px;background:linear-gradient(135deg,var(--pink),var(--blue),var(--purple));-webkit-background-clip:text;background-clip:text;color:transparent;display:block;margin-bottom:14px}
 
   /* 播放条：旋转胶片 + 律动 */
-  .player{height:100px;flex-shrink:0;display:flex;align-items:center;gap:22px;padding:0 30px;z-index:4;background:rgba(255,255,255,.6);backdrop-filter:blur(26px) saturate(160%);border-top:1px solid var(--line);box-shadow:0 -10px 40px rgba(80,90,140,.12)}
+  .player{position:relative;height:100px;flex-shrink:0;display:flex;align-items:center;gap:16px;padding:0 358px 0 30px;z-index:4;background:rgba(255,255,255,.6);backdrop-filter:blur(26px) saturate(160%);border-top:1px solid var(--line);box-shadow:0 -10px 40px rgba(80,90,140,.12)}
   .disc{width:72px;height:72px;border-radius:50%;flex-shrink:0;position:relative;background:linear-gradient(135deg,#2b2f3a,#4a4f60);box-shadow:0 8px 24px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;animation:spin 6s linear infinite;animation-play-state:paused;cursor:pointer;transition:transform .2s,box-shadow .2s}
   .disc:hover{transform:scale(1.06);box-shadow:0 10px 30px rgba(251,114,153,.45)}
   .disc.spinning{animation-play-state:running}
   .disc::before{content:"";position:absolute;inset:6px;border-radius:50%;background:repeating-radial-gradient(circle,#3a3f4e 0 3px,#2b2f3a 3px 6px)}
   .disc img{width:38px;height:38px;border-radius:50%;object-fit:cover;position:relative;z-index:1;border:2px solid rgba(255,255,255,.5)}
   @keyframes spin{to{transform:rotate(360deg)}}
-  .now{width:210px;overflow:hidden}
+  .now{width:160px;min-width:100px;overflow:hidden}
   .now .t{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .now .a{color:#8a90a0;font-size:12px;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .controls{display:flex;align-items:center;gap:8px}
@@ -152,18 +155,18 @@
   .curtain .live i:nth-child(1){height:8px}.curtain .live i:nth-child(2){height:16px}.curtain .live i:nth-child(3){height:11px}.curtain .live i:nth-child(4){height:17px}.curtain .live i:nth-child(5){height:9px}
   .now .cover-mini{display:none}
   /* 音量 */
-  .volume{display:flex;align-items:center;padding:0 4px;position:relative}
-  .volume button{border:none;background:transparent;border-radius:50%;width:36px;height:36px;padding:0;color:#7a8090;display:flex;align-items:center;justify-content:center}
+  .volume,.mv-vol{display:flex;align-items:center;gap:8px;flex-shrink:0}
+  .volume button{border:0;background:transparent;border-radius:50%;width:36px;height:36px;padding:0;line-height:1;color:#7a8090;display:flex;align-items:center;justify-content:center;flex-shrink:0}
   .volume button:hover{background:rgba(251,114,153,.14);color:var(--pink-l);transform:none;box-shadow:none}
-  .volume button svg{width:19px;height:19px;fill:currentColor}
-  /* 音量：竖向滑块，平时隐藏，悬停时向上弹出 */
-  .volume{position:relative;align-items:center}
-  .volume-panel{position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%) translateY(8px);width:42px;height:124px;border-radius:21px;background:rgba(255,255,255,.92);backdrop-filter:blur(16px);border:1px solid var(--line);box-shadow:0 10px 30px rgba(80,90,140,.22);display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease;z-index:5}
-  .volume:hover .volume-panel,.volume-panel:hover{opacity:1;pointer-events:auto;transform:translateX(-50%) translateY(0)}
-  .volume input[type=range]{writing-mode:vertical-lr;direction:rtl;-webkit-appearance:slider-vertical;appearance:slider-vertical;width:6px;height:96px;border-radius:6px;background:linear-gradient(0deg,var(--pink),var(--blue)) var(--v,70%),rgba(0,0,0,.12) var(--v,70%);cursor:pointer;margin:0}
-  .volume input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid var(--pink);box-shadow:0 1px 4px rgba(0,0,0,.3)}
+  .volume button svg{width:20px;height:20px;fill:currentColor;display:block;flex:none}
+  .volume input[type=range],.mv-vol input[type=range]{appearance:none;-webkit-appearance:none;writing-mode:horizontal-tb;direction:ltr;display:block;width:100px;height:24px;padding:0;margin:0;border:0;border-radius:0;background:transparent;box-shadow:none;outline-offset:3px;flex-shrink:0;cursor:pointer;touch-action:pan-y}
+  .volume input[type=range]:focus-visible,.mv-vol input[type=range]:focus-visible{outline:2px solid var(--pink);border-radius:8px}
+  .volume input[type=range]::-webkit-slider-runnable-track,.mv-vol input[type=range]::-webkit-slider-runnable-track{height:6px;border:0;border-radius:999px;background:linear-gradient(to right,var(--pink) 0%,var(--blue) var(--v,70%),rgba(91,100,130,.18) var(--v,70%),rgba(91,100,130,.18) 100%)}
+  .volume input[type=range]::-webkit-slider-thumb,.mv-vol input[type=range]::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:14px;height:14px;margin-top:-4px;border:2px solid var(--pink);border-radius:50%;background:#fff;box-shadow:0 1px 5px rgba(80,90,140,.22)}
+  .volume input[type=range]:hover::-webkit-slider-thumb,.mv-vol input[type=range]:hover::-webkit-slider-thumb{box-shadow:0 0 0 4px rgba(251,114,153,.12)}
+  .volume-value{width:36px;flex-shrink:0;text-align:right;font-size:11px;color:#7a8090;font-variant-numeric:tabular-nums;white-space:nowrap}
   /* 进度条：起止时间等宽对齐，紧贴进度条两侧 */
-  .progress{flex:1;display:flex;align-items:center;gap:10px}
+  .progress{flex:1;display:flex;align-items:center;gap:10px;min-width:100px}
   .time{color:#8a90a0;font-size:11px;font-variant-numeric:tabular-nums;flex-shrink:0;min-width:36px;text-align:center}
   input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;cursor:pointer}
   /* 进度条：基础样式不变，加播放时的流动光效 */
@@ -215,7 +218,7 @@
   .mv-bar .t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800;color:#2b2f3a;font-size:16px}
   .mv-bar .t small{display:block;font-size:11px;color:#8a90a0;font-weight:400;margin-top:2px}
   .mv-bar .mv-icon-btn{width:38px;height:38px;border-radius:50%;padding:0;border:1px solid var(--line);background:rgba(255,255,255,.65);color:#6a7080;display:flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;backdrop-filter:blur(10px);transition:.2s;box-shadow:none}
-  .mv-bar .mv-icon-btn svg{width:18px;height:18px;fill:currentColor;display:block}
+  .mv-bar .mv-icon-btn svg{width:20px;height:20px;fill:currentColor;display:block;flex:none}
   .mv-bar .mv-icon-btn:hover{background:#fff;color:var(--pink-l);transform:translateY(-2px);box-shadow:0 8px 18px rgba(80,90,140,.18)}
   .mv-bar .mv-icon-btn.on{color:#fff;background:linear-gradient(135deg,var(--pink),var(--purple));border-color:transparent;box-shadow:0 6px 16px #fb729955}
   .mv-bar .mv-back{background:rgba(255,255,255,.8);color:#4a4f60}
@@ -223,27 +226,83 @@
   .mv-stage{flex:1;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;min-height:0;padding:0;z-index:1}
   .mv-wrap video{position:relative;width:100%;height:100%;object-fit:contain;background:transparent;cursor:pointer;max-width:none;max-height:none}
   /* 自定义播放控件：白色玻璃 */
-  .mv-controls{height:76px;flex-shrink:0;display:flex;align-items:center;gap:16px;padding:0 28px;z-index:1;
+  .mv-controls{position:relative;height:100px;flex-shrink:0;display:flex;align-items:center;gap:16px;padding:0 358px 0 28px;z-index:2;
     background:rgba(255,255,255,.6);backdrop-filter:blur(26px) saturate(160%);border-top:1px solid rgba(255,255,255,.7);box-shadow:0 -8px 30px rgba(80,90,140,.12)}
-  .mv-controls button{border:none;background:transparent;color:#7a8090;border-radius:50%;width:40px;height:40px;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:.18s;flex-shrink:0}
+  .mv-controls button{padding:0;line-height:1;border:none;background:transparent;color:#7a8090;border-radius:50%;width:40px;height:40px;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:.18s;flex-shrink:0}
   .mv-controls button:hover{background:rgba(251,114,153,.14);color:var(--pink-l);transform:none;box-shadow:none}
-  .mv-controls button svg{width:20px;height:20px;fill:currentColor}
+  .mv-controls button svg{width:20px;height:20px;fill:currentColor;display:block;flex:none}
   .mv-controls .mv-play{width:50px;height:50px;background:linear-gradient(135deg,var(--pink),var(--purple),var(--blue));color:#fff;box-shadow:0 8px 24px #fb729955}
+  .mv-controls .mv-play svg{width:24px;height:24px}
   .mv-controls .mv-play:hover{transform:scale(1.06);color:#fff}
   .mv-progress{flex:1;display:flex;align-items:center;gap:12px;min-width:0}
   .mv-time{color:#7a8090;font-size:12px;font-variant-numeric:tabular-nums;min-width:44px}
   .mv-progress .pbar{flex:1;min-width:0}
   .mv-progress .pbar-track{background:rgba(0,0,0,.13)}
   .mv-progress .pbar-fill{background:linear-gradient(90deg,var(--pink),var(--blue))}
-  .mv-vol{display:flex;align-items:center;gap:8px;position:relative}
-  .mv-vol input[type=range]{width:80px;height:5px;border-radius:5px;background-image:linear-gradient(90deg,var(--pink),var(--blue));background-size:var(--v,70%) 100%;background-repeat:no-repeat;background-color:rgba(0,0,0,.12)}
-  .mv-vol input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid var(--pink)}
+  @media(max-width:1000px){
+    .player{gap:10px;padding:0 346px 0 18px}.disc{width:52px;height:52px}.now{width:100px}
+    .volume input[type=range],.mv-vol input[type=range]{width:76px}
+    .mv-controls{gap:10px;padding:0 346px 0 16px}.mv-progress{gap:8px}
+  }
   /* 右键菜单 */
   .ctx-menu{position:fixed;display:none;z-index:40;min-width:160px;padding:6px;border-radius:14px;background:rgba(255,255,255,.94);backdrop-filter:blur(20px);border:1px solid #fff;box-shadow:0 14px 40px rgba(80,90,140,.28)}
   .ctx-menu.show{display:block;animation:fade .15s ease}
   .ctx-menu button{display:block;width:100%;text-align:left;border:none;background:transparent;border-radius:9px;padding:10px 14px;font-size:13px;color:#2b2f3a;box-shadow:none}
   .ctx-menu button:hover{background:linear-gradient(90deg,#fb729933,#00a1d622);transform:none;box-shadow:none}
   #toast{position:fixed;bottom:116px;left:50%;transform:translateX(-50%);display:none;z-index:30;background:rgba(255,255,255,.9);border:1px solid #fff;padding:12px 24px;border-radius:24px;box-shadow:0 12px 36px rgba(80,90,140,.25);backdrop-filter:blur(14px);font-size:13px;color:#2b2f3a}
+
+  .playback-tools{position:fixed;bottom:28px;right:126px;z-index:25;display:flex;align-items:center;gap:4px;padding:4px;border:1px solid rgba(105,111,138,.12);border-radius:24px;background:rgba(255,255,255,.62);box-shadow:0 2px 10px rgba(80,90,140,.05);backdrop-filter:blur(20px)}
+  .playback-tools .tool-button{height:34px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 8px;border:0;border-radius:18px;background:transparent;box-shadow:none;font-size:12px;font-weight:600;color:#687084;white-space:nowrap;line-height:1;transition:background .15s,color .15s}
+  .playback-tools .tool-button:hover{transform:none;background:rgba(255,255,255,.9);color:#805ba6;box-shadow:none}
+  .playback-tools .tool-button:active{background:#eee9f6}
+  .playback-tools button:focus-visible{outline:2px solid var(--pink);outline-offset:3px}
+  .playback-tools svg{display:block;width:17px;height:17px;fill:currentColor;flex:none}
+  #playbackMode{width:80px;color:#b65b83;background:rgba(251,114,153,.08)}
+  #playbackMode:hover{background:rgba(251,114,153,.14)}
+  #playbackMode[aria-pressed="true"]{color:#8561b5;background:rgba(155,107,255,.09)}
+  #playbackMode[aria-pressed="true"]:hover{background:rgba(155,107,255,.15)}
+  #playbackMode .switch-mark{display:none}
+  #playbackOrder{width:112px}
+  #playbackOrder .chevron{width:10px;height:10px;margin-left:1px;opacity:.6;transform:rotate(180deg);transition:transform .15s}
+  #playbackOrder[aria-expanded="true"]{background:rgba(155,107,255,.08);color:#8561b5}
+  #playbackOrder[aria-expanded="true"] .chevron{transform:none}
+  .order-picker{position:relative}
+  .order-picker::before{content:"";position:absolute;left:-2px;top:8px;bottom:8px;width:1px;background:rgba(105,111,138,.12)}
+  .order-menu{position:absolute;bottom:46px;right:0;width:180px;padding:6px;border:1px solid rgba(105,111,138,.1);border-radius:16px;background:rgba(255,255,255,.98);box-shadow:0 12px 32px rgba(80,90,140,.15);backdrop-filter:blur(20px)}
+  .order-menu[hidden]{display:none}
+  .order-menu button{display:flex;align-items:center;gap:10px;width:100%;height:40px;padding:0 10px;border:0;border-radius:10px;background:transparent;box-shadow:none;text-align:left;font-size:12px;font-weight:500;transform:none}
+  .order-menu button:hover,.order-menu button:focus-visible{background:#f5f0ff;transform:none;box-shadow:none}
+  .order-menu button[aria-checked="true"]{color:#b24b8e;background:linear-gradient(100deg,#fff0f6,#eeefff)}
+  .order-menu .order-check{margin-left:auto;visibility:hidden;width:14px;height:14px}
+  .order-menu button[aria-checked="true"] .order-check{visibility:visible}
+  .modal{z-index:35}
+  #toast{z-index:45}
+  .mv-bar{height:72px}
+  /* Volume panels open upwards without taking space from the progress bar. */
+  .volume-control{position:absolute;right:76px;bottom:30px;width:40px;height:40px;display:block;z-index:3}
+  .volume-control::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:12px}
+  .volume-control .volume-toggle{width:40px;height:40px;border:0;border-radius:50%;padding:0;background:transparent;display:flex;align-items:center;justify-content:center;color:#7a8090;line-height:1}
+  .volume-control .volume-toggle:hover,.volume-control .volume-toggle[aria-expanded="true"]{background:rgba(251,114,153,.1);color:var(--pink-l);transform:none;box-shadow:none}
+  .volume-control button:focus-visible{outline:2px solid var(--pink);outline-offset:3px}
+  .volume-control svg{width:20px;height:20px;fill:currentColor;display:block;flex:none}
+  .volume-popover{position:absolute;bottom:48px;right:-4px;width:48px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 0 12px;border:1px solid rgba(133,111,160,.12);border-radius:14px;background:#fcfbff;box-shadow:0 6px 22px rgba(89,68,118,.12)}
+  .volume-popover::after{content:"";position:absolute;bottom:-4px;left:50%;width:7px;height:7px;transform:translateX(-50%) rotate(45deg);background:#fcfbff;border-right:1px solid rgba(133,111,160,.12);border-bottom:1px solid rgba(133,111,160,.12)}
+  .volume-popover[hidden]{display:none}
+  .volume-rail{position:relative;width:24px;height:104px;flex:none}
+  .volume-control .volume-popover input[type=range]{position:absolute;left:50%;top:50%;width:96px;height:24px;transform:translate(-50%,-50%) rotate(-90deg)}
+  .volume-control .volume-popover input[type=range]::-webkit-slider-runnable-track{height:4px;background:linear-gradient(to right,#b989cc 0%,#b989cc var(--v,70%),#e7e2ee var(--v,70%),#e7e2ee 100%)}
+  .volume-control .volume-popover input[type=range]::-webkit-slider-thumb{width:12px;height:12px;margin-top:-4px;border:2px solid #fff;background:#b989cc;box-shadow:0 1px 5px rgba(108,76,134,.25)}
+  .volume-control .volume-popover input[type=range]:hover::-webkit-slider-thumb{box-shadow:0 0 0 3px rgba(185,137,204,.14)}
+  .volume-popover .volume-value{order:-1;text-align:center;width:40px;font-size:11px;font-weight:600;color:#80708e}
+  .volume-control .volume-toggle[aria-pressed="true"]{color:#bb6593}
+  #mvFull{position:absolute;right:24px;bottom:30px}
+  #songList{position:relative;contain:layout style}
+  #songList .song{position:absolute;left:0;right:0;height:60px;contain:layout style}
+  body.window-inactive *,body.window-inactive *::before,body.window-inactive *::after{animation:none!important;transition:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  .eq i,.curtain .live i{transform-origin:center bottom}
+  .pbar.playing .pbar-track::after,.pbar.playing .pbar-fill::before{display:none}
+  .pbar.playing .pbar-thumb{animation:none;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+  .curtain:not(.show) .big-disc,.curtain:not(.show) .live i{animation-play-state:paused}
 </style>
 </head>
 <body>
@@ -259,10 +318,6 @@
   <div class="sidebar glass">
     <div class="side-head"><h3>PLAYLIST</h3><div class="sub">我的歌单</div></div>
     <div id="playlists"></div>
-    <div class="pl-item" id="mvEntry" style="margin-top:6px;border-top:1px solid var(--line);padding-top:14px">
-      <div class="pico" style="background:linear-gradient(135deg,#FB7299,#9B6BFF)">▶</div>
-      <span class="name">MV 收藏</span><span class="badge" id="mvBadge">0</span>
-    </div>
     <div class="foot">✦ 数据仅存本机 · 音乐随心 ✦</div>
   </div>
   <div class="content">
@@ -293,20 +348,21 @@
   <div class="disc" id="disc"><img id="discCover" src="default-cover.svg" alt=""></div>
   <div class="now"><div class="t" id="nowTitle">未在播放</div><div class="a" id="nowAuthor">选择一首歌开始</div></div>
   <div class="controls">
-    <button id="shuffle" title="随机"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.5c-1.3 0-2.4.8-2.9 2l-.6 1.6c-.5 1.3-1.6 2.1-2.9 2.1H6v-2h2.1c.6 0 1.1-.4 1.3-1l.7-1.8C10.7 6.4 12.4 5 14.5 5H17V3zM17 21l-4-4 4-4v3h-2.5c-1.1 0-2.1-.6-2.6-1.6l-.4-1c-.5-1.2-1.6-2-2.9-2H6v2h2.6c.6 0 1.1.3 1.3.9l.5 1.2c.7 1.8 2.4 3 4.3 3H17v3z"/></svg></button>
     <button id="prev" title="上一首"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg></button>
     <button id="play" class="play" title="播放/暂停"><svg id="playIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
     <button id="next" title="下一首"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
-    <button id="loop" title="循环模式"><svg id="loopIcon" viewBox="0 0 24 24"><path d="M12 4V1L8 5l4 4V6c3.3 0 6 2.7 6 6 0 1.2-.4 2.3-1 3.2l1.5 1.5c1-1.3 1.5-3 1.5-4.7 0-4.4-3.6-8-8-8zm0 16c-3.3 0-6-2.7-6-6 0-1.2.4-2.3 1-3.2L5.5 9.3C4.5 10.6 4 12.3 4 14c0 4.4 3.6 8 8 8v3l4-4-4-4z"/></svg></button>
   </div>
   <div class="progress">
     <span class="time" id="cur">0:00</span>
     <div class="pbar" id="seekBar"><div class="pbar-track"></div><div class="pbar-fill" id="seekFill"></div><div class="pbar-thumb" id="seekThumb"></div></div>
     <span class="time" id="dur">0:00</span>
   </div>
-  <div class="volume">
-    <div class="volume-panel"><input type="range" id="volume" min="0" max="100" value="70" title="音量"></div>
-    <button id="muteBtn" title="静音"><svg id="volIcon" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.8-1-3.3-2.5-4v8c1.5-.7 2.5-2.2 2.5-4z"/></svg></button>
+  <div class="volume volume-control" id="musicVolumeControl">
+      <button class="volume-toggle" id="volumeToggle" type="button" title="调节音量" aria-label="调节音量" aria-expanded="false" aria-controls="volumePopover"><svg id="volumeToggleIcon" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.8-1-3.3-2.5-4v8c1.5-.7 2.5-2.2 2.5-4z"/></svg></button>
+      <div class="volume-popover" id="volumePopover" role="group" aria-label="音量设置" hidden>
+    <div class="volume-rail"><input type="range" aria-orientation="vertical" id="volume" min="0" max="100" step="1" value="70" aria-label="音乐音量" title="音量 70%"></div>
+    <output id="volumeValue" class="volume-value" for="volume">70%</output>
+      </div>
   </div>
 </div>
 <div class="modal" id="loginModal"><div class="box">
@@ -331,14 +387,11 @@
 </div></div>
 <div class="mv-wrap" id="mvWrap">
   <div class="mv-bar">
-    <button id="mvClose" class="mv-icon-btn mv-back" title="关闭 MV"><svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg></button>
+    <button id="mvClose" class="mv-icon-btn mv-back" title="返回音乐模式"><svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg></button>
     <span class="mv-logo">MV</span>
     <span class="t"><span id="mvTitle"></span><small>正在播放 MV</small></span>
-    <button id="mvAdd" class="mv-icon-btn" title="加入 MV 收藏"><svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg></button>
-    <button id="mvShuffle" class="mv-icon-btn" title="随机"><svg viewBox="0 0 24 24"><path d="M10.6 9.6L9.2 8.2 6 11.4 2.8 8.2 1.4 9.6 6 14.2zM17 3l4 4-4 4V8h-2.5c-1.3 0-2.4.8-2.9 2l-.6 1.6c-.5 1.3-1.6 2.1-2.9 2.1H6v-2h2.1c.6 0 1.1-.4 1.3-1l.7-1.8C10.9 6.4 12.7 5 14.7 5H17V3zM17 21l-4-4 4-4v3h-2.5c-1.1 0-2.1-.6-2.6-1.6l-.4-1c-.5-1.2-1.6-2-2.9-2H6v2h2.6c.6 0 1.1.3 1.3.9l.5 1.2c.7 1.8 2.4 3 4.3 3H17v3z"/></svg></button>
-    <button id="mvLoop" class="mv-icon-btn" title="循环"><svg id="mvLoopIcon" viewBox="0 0 24 24"><path d="M12 4V1L8 5l4 4V6c3.3 0 6 2.7 6 6 0 1.2-.4 2.3-1 3.2l1.5 1.5c1-1.3 1.5-3 1.5-4.7 0-4.4-3.6-8-8-8zm0 16c-3.3 0-6-2.7-6-6 0-1.2.4-2.3 1-3.2L5.5 9.3C4.5 10.6 4 12.3 4 14c0 4.4 3.6 8 8 8v3l4-4-4-4z"/></svg></button>
   </div>
-  <div class="mv-stage"><video id="mvVideo"></video></div>
+  <div class="mv-stage"><video id="mvVideo" preload="none"></video></div>
   <div class="mv-controls">
     <button id="mvPlay" class="mv-play" title="播放/暂停"><svg id="mvPlayIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
     <button id="mvPrev2" title="上一个"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg></button>
@@ -348,43 +401,81 @@
       <div class="pbar" id="mvSeekBar"><div class="pbar-track"></div><div class="pbar-fill" id="mvSeekFill"></div><div class="pbar-thumb" id="mvSeekThumb"></div></div>
       <span class="mv-time" id="mvDur">0:00</span>
     </div>
-    <div class="mv-vol">
-      <button id="mvMute" title="静音"><svg id="mvVolIcon" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.8-1-3.3-2.5-4v8c1.5-.7 2.5-2.2 2.5-4z"/></svg></button>
-      <input type="range" id="mvVolume" min="0" max="100" value="80" title="音量">
+    <div class="mv-vol volume-control" id="mvVolumeControl">
+      <button class="volume-toggle" id="mvVolumeToggle" type="button" title="调节音量" aria-label="调节音量" aria-expanded="false" aria-controls="mvVolumePopover"><svg id="mvVolumeToggleIcon" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.8-1-3.3-2.5-4v8c1.5-.7 2.5-2.2 2.5-4z"/></svg></button>
+      <div class="volume-popover" id="mvVolumePopover" role="group" aria-label="音量设置" hidden>
+      <div class="volume-rail"><input type="range" aria-orientation="vertical" id="mvVolume" min="0" max="100" step="1" value="80" aria-label="MV 音量" title="音量 80%"></div>
+      <output id="mvVolumeValue" class="volume-value" for="mvVolume">80%</output>
+      </div>
     </div>
     <button id="mvFull" title="全屏"><svg viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg></button>
   </div>
 </div>
+<div class="playback-tools" id="playbackTools" role="group" aria-label="播放设置">
+  <button id="playbackMode" class="tool-button" type="button" aria-label="切换到 MV 模式" aria-pressed="false" title="切换到 MV 模式">
+    <svg id="playbackModeIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v12.2A3.5 3.5 0 1 0 11 18V7h8V3z"/></svg>
+    <span id="playbackModeLabel">音乐</span>
+    <svg class="switch-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 4 4-4 4V8H4V6h12zM8 13v3h12v2H8v3l-4-4z"/></svg>
+  </button>
+  <div class="order-picker" id="orderPicker">
+    <button id="playbackOrder" class="tool-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="playbackOrderMenu" aria-label="播放顺序：顺序播放">
+      <svg id="playbackOrderIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h12v2H4zm0 6h12v2H4zm0 6h8v2H4zm14-4 4 4-4 4v-3h-4v-2h4z"/></svg><span id="playbackOrderLabel">顺序播放</span>
+      <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6-1.4-1.4L12 12.2 7.4 7.6z"/></svg>
+    </button>
+    <div id="playbackOrderMenu" class="order-menu" role="menu" aria-label="选择播放顺序" hidden>
+      <button id="order-sequential" type="button" role="menuitemradio" aria-checked="true" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h12v2H4zm0 6h12v2H4zm0 6h8v2H4zm14-4 4 4-4 4v-3h-4v-2h4z"/></svg><span>顺序播放</span><svg class="order-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 16.2-4.2-4.2L3.4 13.4 9 19 21 7l-1.4-1.4z"/></svg></button>
+      <button id="order-shuffle" type="button" role="menuitemradio" aria-checked="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m17 3 4 4-4 4V8h-2c-1 0-1.6.4-2.2 1.3l-5 7.4C6.9 18.1 5.7 19 4 19H2v-2h2c1 0 1.6-.4 2.2-1.3l5-7.4C12.1 6.9 13.3 6 15 6h2V3zM2 5h2c1.7 0 2.9.9 3.8 2.3l1.5 2.2-1.2 1.8-2-2.9C5.6 7.4 5 7 4 7H2zm10 8.7 1.2 1.9c.4.8 1 1.4 1.8 1.4h2v-3l4 4-4 4v-3h-2c-1.7 0-2.9-.9-3.8-2.3l-.5-.8z"/></svg><span>随机播放</span><svg class="order-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 16.2-4.2-4.2L3.4 13.4 9 19 21 7l-1.4-1.4z"/></svg></button>
+      <button id="order-repeat" type="button" role="menuitemradio" aria-checked="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m17 2 4 4-4 4V7H6a2 2 0 0 0-2 2v3H2V9a4 4 0 0 1 4-4h11zm5 10v3a4 4 0 0 1-4 4H7v3l-4-4 4-4v3h11a2 2 0 0 0 2-2v-3z"/></svg><span>列表循环</span><svg class="order-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 16.2-4.2-4.2L3.4 13.4 9 19 21 7l-1.4-1.4z"/></svg></button>
+      <button id="order-single" type="button" role="menuitemradio" aria-checked="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m17 2 4 4-4 4V7H6a2 2 0 0 0-2 2v3H2V9a4 4 0 0 1 4-4h11zm5 10v3a4 4 0 0 1-4 4H7v3l-4-4 4-4v3h11a2 2 0 0 0 2-2v-3zM12 9h2v6h-2v-4h-1V9z"/></svg><span>单曲循环</span><svg class="order-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 16.2-4.2-4.2L3.4 13.4 9 19 21 7l-1.4-1.4z"/></svg></button>
+    </div>
+  </div>
+</div>
 <div class="ctx-menu" id="ctxMenu"><button id="ctxPlayNext">▶ 下一首播放</button></div>
 <div id="toast"></div>
-<video id="audio" style="display:none"></video>
+<audio id="audio" preload="none"></audio>
 
 <script>
-const $ = id => document.getElementById(id)
+const elements = new Map()
+const $ = id => { if (!elements.has(id)) elements.set(id, document.getElementById(id)); return elements.get(id) }
 const DEFAULT_COVER = 'default-cover.svg'
 const audio = $('audio')
 let data = { cookie:'', mid:'', playlists:[], activeId:'' }
 let queue = [], current = -1, playing = false
 let shuffle = false, loopMode = 0
+let playRequest=0, loadingPlayback=false
+const PLAYBACK_PREFERENCES_KEY='bili-music.playback-preferences.v1'
+function readPlaybackPreferences(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(PLAYBACK_PREFERENCES_KEY)||'null')
+    return saved&&typeof saved==='object'?saved:{}
+  }catch{return {}}
+}
+const playbackPreferences=readPlaybackPreferences()
+let playbackMode=['audio','video'].includes(playbackPreferences.mode)?playbackPreferences.mode:'audio', resumeCleanup=()=>{}
+function savePlaybackPreferences(){
+  try{localStorage.setItem(PLAYBACK_PREFERENCES_KEY,JSON.stringify({mode:playbackMode,order:playbackOrder}))}
+  catch(error){console.warn('无法保存播放偏好：',error.message)}
+}
+let windowActive=true,rowsPending=false
+function interfaceActive(){return windowActive&&!document.hidden}
+let selectionRequest=0
 let qrTimer = null, qrKey = ''
-let mvMode = false // 当前是否在 MV 管理模式
 const ICON_PLAY='<path d="M8 5v14l11-7z"/>', ICON_PAUSE='<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>'
-const ICON_LOOP='<path d="M12 4V1L8 5l4 4V6c3.3 0 6 2.7 6 6 0 1.2-.4 2.3-1 3.2l1.5 1.5c1-1.3 1.5-3 1.5-4.7 0-4.4-3.6-8-8-8zm0 16c-3.3 0-6-2.7-6-6 0-1.2.4-2.3 1-3.2L5.5 9.3C4.5 10.6 4 12.3 4 14c0 4.4 3.6 8 8 8v3l4-4-4-4z"/>'
-const ICON_LOOP1='<path d="M12 4V1L8 5l4 4V6c3.3 0 6 2.7 6 6 0 1.2-.4 2.3-1 3.2l1.5 1.5c1-1.3 1.5-3 1.5-4.7 0-4.4-3.6-8-8-8z"/><text x="12" y="17" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">1</text>'
 function setPlayIcon(p){ $('playIcon').innerHTML=p?ICON_PAUSE:ICON_PLAY }
-function setLoopIcon(mode){ $('loopIcon').innerHTML=mode===2?ICON_LOOP1:ICON_LOOP }
 
 function toast(msg){ $('toast').textContent=msg; $('toast').style.display='block'; clearTimeout(toast.t); toast.t=setTimeout(()=>$('toast').style.display='none',2600) }
 function fmt(s){ s=Math.floor(s||0); return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}` }
 function closeModal(id){ if(id==='loginModal')stopQr(); $(id).classList.remove('show') }
-function esc(s){ return String(s).replace(/[<>]/g,c=>({'<':'&lt;','>':'&gt;'}[c])) }
-function save(){ api.saveData(data) }
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])) }
+let saveTimer
+function save(){ clearTimeout(saveTimer); saveTimer=setTimeout(()=>api.setActive(data.activeId).catch(e=>toast(e.message)),150) }
+window.addEventListener('beforeunload',()=>{ clearTimeout(saveTimer); api.setActive(data.activeId) })
 
-async function init(){ data = await api.getData(); renderUser(); renderPlaylists(); selectActive(data.activeId || data.playlists[0]?.id) }
+async function init(){ data = await api.getData(); renderUser(); await selectActive(data.activeId || data.playlists[0]?.id) }
 async function renderUser(){
   if(!data.cookie){ $('userBadge').classList.remove('on'); $('userName').textContent='未登录'; return }
   const r=await api.loginCheck()
-  if(r.ok){ $('userBadge').classList.add('on'); $('userName').textContent=r.name; data.mid=r.mid; save() }
+  if(r.ok){ $('userBadge').classList.add('on'); $('userName').textContent=r.name; data.mid=r.mid }
   else { $('userBadge').classList.remove('on'); $('userName').textContent='登录已失效'; }
 }
 
@@ -398,36 +489,90 @@ function renderPlaylists(){
   })
   $('empty').style.display = data.playlists.length?'none':'block'
 }
-async function removePl(id){ if(!confirm('删除这个歌单？'))return; data.playlists=await api.removePlaylist(id); if(data.activeId===id)data.activeId=data.playlists[0]?.id||''; await api.saveData(data); renderPlaylists(); selectActive(data.activeId) }
+async function removePl(id){ if(!confirm('删除这个歌单？'))return; data.playlists=await api.removePlaylist(id); if(data.activeId===id)data.activeId=data.playlists[0]?.id||''; await api.setActive(data.activeId); renderPlaylists(); selectActive(data.activeId) }
 
-function selectActive(id){
+async function selectActive(id){
+  const selection=++selectionRequest
+  const previousActiveId=data.activeId
   data.activeId=id
   const p=data.playlists.find(x=>x.id===id)
-  queue=p?[...p.songs]:[]
-  mvMode=!!p?.isMv
-  $('heroTag').textContent = p?.isMv?'MV COLLECTION':'NOW PLAYING LIST'
+  queue=[]
+  $('heroTag').textContent='NOW PLAYING LIST'
   $('heroTitle').textContent=p?p.name:'我的音乐'
-  $('heroDesc').textContent=p?`${p.count} ${p.isMv?'个 MV':'首歌曲'} · 来自 B 站收藏夹`:'从 B 站收藏夹导入，像音乐管理器一样播放'
-  current=-1; renderPlaylists(); renderList(); updatePlayer(); save()
+  $('heroDesc').textContent=p?`${p.count} 首歌曲 · 来自 B 站收藏夹`:'从 B 站收藏夹导入，像音乐管理器一样播放'
+  current=-1; invalidateRows(); listScroller.scrollTop=0; renderPlaylists(); renderList(); updatePlayer(); if(previousActiveId!==id)save()
+  if(p){
+    try{
+      const songs=await api.getPlaylist(id)
+      if(selection!==selectionRequest)return
+      queue=[...songs];invalidateRows();renderList()
+    }catch(error){if(selection===selectionRequest)toast('加载歌单失败：'+error.message)}
+  }
 }
 function updatePlayer(){ if(current<0){$('nowTitle').textContent='未在播放';$('nowAuthor').textContent='选择一首歌开始';$('discCover').src=DEFAULT_COVER;$('disc').classList.remove('spinning')} }
-function filtered(){ const q=$('search').value.trim().toLowerCase(); return q?queue.filter(s=>s.title.toLowerCase().includes(q)||s.author.toLowerCase().includes(q)):queue }
-
-function renderList(){
-  const box=$('songList'); box.innerHTML=''; const rows=filtered()
-  rows.forEach((s,i)=>{
-    const d=document.createElement('div'); d.className='song'+(queue[current]?.bvid===s.bvid?' playing':'')
-    const eq=queue[current]?.bvid===s.bvid&&playing?'<span class="eq"><i></i><i></i><i></i></span>':''
-    d.innerHTML=`<span class="idx">${i+1}</span>
-      <div class="row-cover"><img src="${s.cover||DEFAULT_COVER}" alt="" onerror="this.src='${DEFAULT_COVER}'"><span class="title-t">${esc(s.title)}</span>${eq}</div>
-      <span class="author">${esc(s.author)}</span><span class="dur">${fmt(s.duration)}</span>
-      <span><span class="mv-badge" title="播放 MV">▶ MV</span></span>`
-    d.onclick=e=>{ if(e.target.classList.contains('mv-badge')){ openMV(s) } else { const idx=queue.findIndex(x=>x.bvid===s.bvid); play(idx) } }
-    d.oncontextmenu=e=>{ e.preventDefault(); showCtxMenu(e.clientX,e.clientY,s) }
-    box.appendChild(d)
-  })
-  $('listInfo').textContent=`共 ${rows.length} 项`
+const listScroller=document.querySelector('.list-wrap'), listBox=$('songList')
+const ROW_HEIGHT=60, OVERSCAN=6
+let viewRows=[], rowsDirty=true, searchText='', renderedStart=-1,renderedEnd=-1,listFrame=0
+const rowNodes=new Map(), searchIndex=new WeakMap()
+function invalidateRows(){rowsDirty=true;renderedStart=-1;renderedEnd=-1}
+function filtered(){
+  const query=$('search').value.trim().toLowerCase()
+  if(!rowsDirty&&query===searchText)return viewRows
+  searchText=query;rowsDirty=false;viewRows=[]
+  for(let i=0;i<queue.length;i++){
+    const song=queue[i]
+    let text=searchIndex.get(song)
+    if(text===undefined){text=((song.title||'')+'\n'+(song.author||'')).toLowerCase();searchIndex.set(song,text)}
+    if(!query||text.includes(query))viewRows.push({song,index:i})
+  }
+  renderedStart=-1;return viewRows
 }
+function renderList(){
+  const rows=filtered()
+  listBox.style.height=rows.length*ROW_HEIGHT+'px'
+  const top=listScroller.scrollTop-(listBox.offsetTop-listScroller.offsetTop)
+  const start=Math.min(rows.length,Math.max(0,Math.floor(top/ROW_HEIGHT)-OVERSCAN))
+  const end=Math.min(rows.length,start+Math.ceil((listScroller.clientHeight||500)/ROW_HEIGHT)+OVERSCAN*2)
+  if(start===renderedStart&&end===renderedEnd){updateSongState();return}
+  renderedStart=start;renderedEnd=end
+  rowNodes.clear()
+  const fragment=document.createDocumentFragment()
+  for(let i=start;i<end;i++){
+    const {song:s,index}=rows[i]
+    const row=document.createElement('div');row.className='song';row.dataset.index=index
+    row.style.transform=`translateY(${i*ROW_HEIGHT}px)`
+    row.innerHTML=`<span class="idx">${i+1}</span><div class="row-cover"><img loading="lazy" decoding="async" src="${esc(s.cover||DEFAULT_COVER)}" alt=""><span class="title-t">${esc(s.title)}</span><span class="eq" hidden><i></i><i></i><i></i></span></div><span class="author">${esc(s.author)}</span><span class="dur">${fmt(s.duration)}</span><span><span class="mv-badge" title="播放 MV">♪ MV</span></span>`
+    row.querySelector('img').onerror=function(){this.onerror=null;this.src=DEFAULT_COVER}
+    rowNodes.set(index,row);fragment.appendChild(row)
+  }
+  listBox.replaceChildren(fragment)
+  $('listInfo').textContent=`共 ${rows.length} 首`
+  updateSongState()
+}
+function updateSongState(){
+  if(!interfaceActive())return
+  for(const [index,row] of rowNodes){
+    const active=index===current
+    row.classList.toggle('playing',active)
+    const eq=row.querySelector('.eq');eq.hidden=!(active&&playing);eq.style.display=active&&playing?'inline-flex':'none'
+  }
+}
+listBox.addEventListener('click',event=>{
+  const row=event.target.closest('.song');if(!row)return
+  const index=Number(row.dataset.index),song=queue[index];if(!song)return
+  if(event.target.closest('.mv-badge'))openMV(song);else play(index)
+})
+listBox.addEventListener('contextmenu',event=>{
+  const row=event.target.closest('.song');if(!row)return
+  event.preventDefault();showCtxMenu(event.clientX,event.clientY,queue[Number(row.dataset.index)])
+})
+function scheduleRows(){
+  if(!interfaceActive()){rowsPending=true;return}
+  if(!listFrame)listFrame=requestAnimationFrame(()=>{listFrame=0;if(interfaceActive())renderList();else rowsPending=true})
+}
+listScroller.addEventListener('scroll',scheduleRows,{passive:true})
+new ResizeObserver(scheduleRows).observe(listScroller)
+
 
 // 右键菜单：下一首播放（按当前顺序/随机/循环规则插入到队列）
 let ctxSong=null
@@ -454,41 +599,124 @@ $('ctxPlayNext').onclick=(e)=>{
   if(current>idx) current--
   const insertAt=current<0?0:Math.min(current+1,queue.length)
   queue.splice(insertAt,0,item)
-  play(insertAt)
+  invalidateRows(); renderList(); play(insertAt)
   toast('已插到下一首播放')
 }
 
-function pauseMv(){ const v=$('mvVideo'); if(v && !v.paused){ v.pause() } }
 function showCurtain(s){
   $('curtainTitle').textContent=s.title; $('curtainAuthor').textContent=s.author
   $('bigCover').src=s.cover||DEFAULT_COVER; $('bigCover').onerror=()=>{$('bigCover').src=DEFAULT_COVER;$('bigCover').onerror=null}
   $('curtain').classList.add('show'); $('bigDisc').classList.add('spinning')
 }
-function setPlayingUI(on){ setPlayIcon(on); $('disc').classList.toggle('spinning',on); $('bigDisc').classList.toggle('spinning',on); $('seekBar').classList.toggle('playing',on); $('mvSeekBar').classList.toggle('playing',on && $('mvWrap').classList.contains('show')) }
-async function play(idx){
-  if(idx<0||idx>=queue.length)return
-  pauseMv() // 音乐与 MV 互斥
-  current=idx; const s=queue[idx]
-  $('nowTitle').textContent=s.title; $('nowAuthor').textContent=s.author
-  $('discCover').src=s.cover||DEFAULT_COVER; $('discCover').onerror=()=>{$('discCover').src=DEFAULT_COVER;$('discCover').onerror=null}
-  $('cur').textContent='0:00'; $('dur').textContent=fmt(s.duration)
-  renderList()
-  // 真实音频时长在 loadedmetadata 后校准，避免元数据时长与实际不符
-  try{
-    const r=await api.playUrl(s.bvid,s.cid)
-    audio.src=r.url; audio.style.display='none'
-    await audio.play(); playing=true; setPlayingUI(true); renderList()
-  }catch(e){ toast('播放失败：'+e.message); playing=false; setPlayingUI(false) }
+function activeMedia(){return playbackMode==='video'?mvVideo:audio}
+function syncPlaybackModeUI(){
+  closeVolumePopovers()
+  const video=playbackMode==='video'
+  $('playbackModeLabel').textContent=video?'MV':'音乐'
+  $('playbackMode').setAttribute('aria-pressed',String(video))
+  $('playbackMode').title=video?'切换到音乐模式':'切换到 MV 模式'
+  $('playbackMode').setAttribute('aria-label',$('playbackMode').title)
+  $('playbackModeIcon').innerHTML=video?'<path d="M3 5h13a2 2 0 0 1 2 2v3l4-3v10l-4-3v3a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zm4 3v8l6-4z"/>':'<path d="M9 3v12.2A3.5 3.5 0 1 0 11 18V7h8V3z"/>'
+  const showVideo=video&&current>=0
+  if(!showVideo&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})
+  $('mvWrap').classList.toggle('show',showVideo)
 }
-function toggle(){ if(!audio.src){ if(queue.length)play(0); return } if(playing){audio.pause();playing=false;setPlayingUI(false);renderList()}else{pauseMv();audio.play().then(()=>{playing=true;setPlayingUI(true);renderList()}).catch(e=>toast('播放失败：'+e.message))} }
+function setPlayingUI(on){
+  if(!interfaceActive())return
+  setPlayIcon(on);setMvPlayIcon(on&&playbackMode==='video')
+  $('disc').classList.toggle('spinning',on&&playbackMode==='audio')
+  $('bigDisc').classList.toggle('spinning',on&&playbackMode==='audio')
+  $('seekBar').classList.toggle('playing',on&&playbackMode==='audio')
+  $('mvSeekBar').classList.toggle('playing',on&&playbackMode==='video')
+}
+function releaseMedia(){
+  resumeCleanup();resumeCleanup=()=>{}
+  for(const media of [audio,mvVideo]){
+    media.pause();media.removeAttribute('src');media.load()
+  }
+}
+function restorePosition(media,seconds,request){
+  resumeCleanup();resumeCleanup=()=>{}
+  if(!(seconds>0))return
+  const seek=()=>{
+    if(request!==playRequest)return
+    const duration=media.duration
+    try{media.currentTime=Number.isFinite(duration)&&duration>0?Math.min(seconds,Math.max(0,duration-.1)):seconds}catch{}
+  }
+  if(media.readyState>=1){seek();return}
+  media.addEventListener('loadedmetadata',seek,{once:true})
+  resumeCleanup=()=>media.removeEventListener('loadedmetadata',seek)
+}
+async function setPlaybackMode(mode){
+  if(!['audio','video'].includes(mode))return
+  if(mode===playbackMode){syncPlaybackModeUI();return}
+  const previous=activeMedia()
+  const position=Number.isFinite(previous.currentTime)?previous.currentTime:0
+  const autoplay=loadingPlayback||(!previous.paused&&!previous.ended)
+  playbackMode=mode
+  savePlaybackPreferences()
+  activeMedia().volume=previous.volume
+  activeMedia().muted=previous.muted
+  // load() can discard queued volumechange events; paint the destination slider now.
+  ;(mode==='video'?setMvVolume:applyVolume).refresh()
+  if(current>=0&&queue[current])return play(current,{position,autoplay})
+  syncPlaybackModeUI()
+}
+async function play(idx,{position=0,autoplay=true}={}){
+  if(idx<0||idx>=queue.length)return
+  const request=++playRequest,mode=playbackMode
+  releaseMedia();loadingPlayback=true;playing=false
+  current=idx
+  const song=queue[idx],media=activeMedia()
+  $('curtain').classList.remove('show')
+  $('nowTitle').textContent=song.title;$('nowAuthor').textContent=song.author
+  $('mvTitle').textContent=song.title
+  $('discCover').src=song.cover||DEFAULT_COVER
+  $('discCover').onerror=()=>{$('discCover').onerror=null;$('discCover').src=DEFAULT_COVER}
+  $('cur').textContent=$('mvCur').textContent=fmt(position)
+  $('dur').textContent=$('mvDur').textContent=fmt(song.duration)
+  syncPlaybackModeUI();setPlayingUI(false);updateSongState()
+  try{
+    let result=await api.playUrl(song.bvid,song.cid,mode)
+    if(request!==playRequest)return
+    media.preload=autoplay?'auto':'metadata'
+    media.src=result.url;restorePosition(media,position,request)
+    if(autoplay){
+      try{await media.play()}
+      catch(error){
+        if(mode!=='audio'||!result.audioOnly||request!==playRequest)throw error
+        result=await api.playUrl(song.bvid,song.cid,'video')
+        if(request!==playRequest)return
+        media.src=result.url;restorePosition(media,position,request);await media.play()
+      }
+    }else media.load()
+    if(request!==playRequest)return
+    loadingPlayback=false;playing=autoplay
+    setPlayingUI(playing);updateSongState()
+  }catch(error){
+    if(request!==playRequest)return
+    loadingPlayback=false;playing=false;setPlayingUI(false);updateSongState()
+    toast('播放失败：'+error.message)
+  }
+}
+function toggle(){
+  const media=activeMedia()
+  if(loadingPlayback){++playRequest;loadingPlayback=false;releaseMedia();playing=false;setPlayingUI(false);updateSongState();return}
+  if(!media.src){if(queue.length)play(current>=0?current:0);return}
+  if(!media.paused)media.pause()
+  else media.play().catch(error=>toast('播放失败：'+error.message))
+}
 function next(auto=false){
   if(!queue.length)return
-  if(auto&&loopMode===2){ audio.currentTime=0; audio.play(); return }
-  let i = shuffle ? Math.floor(Math.random()*queue.length) : (current+1)
-  if(!shuffle && i>=queue.length){ if(loopMode===1)i=0; else { playing=false;setPlayingUI(false); renderList(); return } }
-  play(i)
+  if(auto&&loopMode===2){const media=activeMedia();media.currentTime=0;media.play().catch(error=>toast(error.message));return}
+  let index=shuffle?Math.floor(Math.random()*queue.length):current+1
+  if(!shuffle&&index>=queue.length){
+    if(loopMode===1)index=0
+    else{playing=false;setPlayingUI(false);updateSongState();return}
+  }
+  return play(index)
 }
-function prev(){ if(!queue.length)return; play((current-1+queue.length)%queue.length) }
+function prev(){if(queue.length)return play((current-1+queue.length)%queue.length)}
 
 // 自绘进度条：填充宽度与滑块位置由 JS 直接设置，鼠标按下/拖动跳转
 function bindSeekBar(barId, fillId, thumbId, getDuration, getTime, setTime){
@@ -503,37 +731,124 @@ function bindSeekBar(barId, fillId, thumbId, getDuration, getTime, setTime){
 }
 const paintSeek=bindSeekBar('seekBar','seekFill','seekThumb',()=>audio.duration,()=>audio.currentTime,(p)=>{ if(audio.duration)audio.currentTime=p/100*audio.duration })
 paintSeek(0) // 初始绘制，打开即见进度条
-// 用 rAF 持续刷新，不依赖 timeupdate（事件不触发时进度条也能动）
-function loopMusicSeek(){
-  if(audio.duration && Number.isFinite(audio.duration)){
-    const p=Math.max(0,Math.min(100,audio.currentTime/audio.duration*100))
-    paintSeek(p)
-    $('cur').textContent=fmt(audio.currentTime)
-    $('dur').textContent=fmt(audio.duration)
-  }
-  requestAnimationFrame(loopMusicSeek)
+function updateMusicSeek(){
+  if(!interfaceActive()||playbackMode!=='audio')return
+  const duration=audio.duration
+  paintSeek(Number.isFinite(duration)&&duration>0?audio.currentTime/duration*100:0)
+  const currentLabel=fmt(audio.currentTime), durationLabel=fmt(duration)
+  if($('cur').textContent!==currentLabel)$('cur').textContent=currentLabel
+  if(Number.isFinite(duration)&&duration>0&&$('dur').textContent!==durationLabel)$('dur').textContent=durationLabel
 }
-requestAnimationFrame(loopMusicSeek)
-audio.onloadedmetadata=()=>{ if(Number.isFinite(audio.duration)&&audio.duration>0) $('dur').textContent=fmt(audio.duration) }
-audio.ontimeupdate=()=>{ const p=audio.duration?audio.currentTime/audio.duration*100:0; paintSeek(p); $('cur').textContent=fmt(audio.currentTime); if(Number.isFinite(audio.duration)&&audio.duration>0)$('dur').textContent=fmt(audio.duration) }
-audio.onended=()=>next(true)
+audio.onloadedmetadata=updateMusicSeek
+audio.ontimeupdate=updateMusicSeek
+audio.onseeked=updateMusicSeek
+audio.onpause=()=>{if(playbackMode==='audio'){playing=false;setPlayingUI(false);updateSongState()}}
+audio.onplay=()=>{if(playbackMode==='audio'){playing=true;setPlayingUI(true);updateSongState()}}
+audio.onended=()=>{if(playbackMode==='audio')next(true)}
 // 音量控制（含静音切换，记忆上次音量）
 const ICON_VOL='<path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.8-1-3.3-2.5-4v8c1.5-.7 2.5-2.2 2.5-4z"/>'
 const ICON_MUTE='<path d="M3 9v6h4l5 5V4L7 9H3zm13.6 3l2.4-2.4-1.4-1.4-2.4 2.4L12.8 8l-1.4 1.4 2.4 2.4-2.4 2.4 1.4 1.4 2.4-2.4 2.4 2.4 1.4-1.4-2.4-2.4z"/>'
-let lastVol = 70
-function applyVolume(v){
-  audio.volume = v/100
-  $('volume').value=v; $('volume').style.setProperty('--v',v+'%')
-  $('volIcon').innerHTML = v===0 ? ICON_MUTE : ICON_VOL
-  if(v>0) lastVol=v
+const volumePopovers=[]
+function closeVolumePopovers(){for(const item of volumePopovers)item.close()}
+function bindVolumePopover(wrapperId,toggleId,popoverId,sliderId){
+  const wrapper=$(wrapperId),trigger=$(toggleId),panel=$(popoverId)
+  function close(restoreFocus=false){
+    panel.hidden=true;trigger.setAttribute('aria-expanded','false')
+    if(restoreFocus)trigger.focus()
+  }
+  function open(){
+    for(const item of volumePopovers)if(item.trigger!==trigger)item.close()
+    closeOrderMenu();panel.hidden=false;trigger.setAttribute('aria-expanded','true')
+  }
+  wrapper.addEventListener('pointerenter',open)
+  wrapper.addEventListener('pointerleave',()=>close())
+  wrapper.addEventListener('focusout',event=>{if(!wrapper.contains(event.relatedTarget))close()})
+  wrapper.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();close(true)}})
+  trigger.onkeydown=event=>{
+    if(event.key==='ArrowUp'||event.key==='ArrowDown'){event.preventDefault();open();$(sliderId).focus()}
+  }
+  document.addEventListener('pointerdown',event=>{if(!wrapper.contains(event.target))close()})
+  volumePopovers.push({trigger,close})
 }
-$('volume').oninput=e=>applyVolume(Number(e.target.value))
-$('muteBtn').onclick=()=>{ if(audio.volume>0){ applyVolume(0) } else { applyVolume(lastVol||70) } }
-applyVolume(70)
+let lastNonZero=70
+function bindVolume(media,sliderId,valueId,triggerId,initial){
+  const slider=$(sliderId),label=$(valueId),trigger=$(triggerId),icon=$(triggerId+'Icon')
+  function paint(){
+    const level=media.muted?0:Math.round(media.volume*100)
+    if(level>0)lastNonZero=level
+    slider.value=String(level);slider.style.setProperty('--v',level+'%')
+    slider.title='音量 '+level+'%';label.textContent=level+'%'
+    icon.innerHTML=level===0?ICON_MUTE:ICON_VOL
+    const action=level===0?'恢复音量':'静音'
+    trigger.title=action+' · '+level+'%'
+    trigger.setAttribute('aria-label',action+'，当前 '+level+'%，悬停调节音量')
+    trigger.setAttribute('aria-pressed',String(level===0))
+  }
+  function setVolume(value){
+    const number=Number(value)
+    const level=Math.max(0,Math.min(100,Number.isFinite(number)?number:0))
+    media.muted=false;media.volume=level/100;paint()
+  }
+  slider.oninput=event=>setVolume(event.target.value)
+  slider.onkeydown=event=>{
+    if(event.key==='ArrowUp'||event.key==='ArrowDown'){event.preventDefault();setVolume(Number(slider.value)+(event.key==='ArrowUp'?1:-1))}
+  }
+  trigger.onclick=()=>setVolume(media.muted||media.volume===0?lastNonZero:0)
+  media.addEventListener('volumechange',paint)
+  setVolume(initial)
+  setVolume.refresh=paint
+  return setVolume
+}
+const applyVolume=bindVolume(audio,'volume','volumeValue','volumeToggle',70)
 $('play').onclick=toggle; $('next').onclick=()=>next(); $('prev').onclick=prev
-$('shuffle').onclick=()=>{ shuffle=!shuffle; $('shuffle').classList.toggle('on',shuffle); toast(shuffle?'随机播放开':'随机播放关') }
-$('loop').onclick=()=>{ loopMode=(loopMode+1)%3; $('loop').classList.toggle('on',loopMode>0); setLoopIcon(loopMode); toast(['顺序播放','列表循环','单曲循环'][loopMode]) }
-$('search').oninput=renderList
+// A single exclusive order setting controls both media views.
+const PLAYBACK_ORDERS={"sequential": {"label": "顺序播放", "icon": "<path d=\"M4 5h12v2H4zm0 6h12v2H4zm0 6h8v2H4zm14-4 4 4-4 4v-3h-4v-2h4z\"/>"}, "shuffle": {"label": "随机播放", "icon": "<path d=\"m17 3 4 4-4 4V8h-2c-1 0-1.6.4-2.2 1.3l-5 7.4C6.9 18.1 5.7 19 4 19H2v-2h2c1 0 1.6-.4 2.2-1.3l5-7.4C12.1 6.9 13.3 6 15 6h2V3zM2 5h2c1.7 0 2.9.9 3.8 2.3l1.5 2.2-1.2 1.8-2-2.9C5.6 7.4 5 7 4 7H2zm10 8.7 1.2 1.9c.4.8 1 1.4 1.8 1.4h2v-3l4 4-4 4v-3h-2c-1.7 0-2.9-.9-3.8-2.3l-.5-.8z\"/>"}, "repeat": {"label": "列表循环", "icon": "<path d=\"m17 2 4 4-4 4V7H6a2 2 0 0 0-2 2v3H2V9a4 4 0 0 1 4-4h11zm5 10v3a4 4 0 0 1-4 4H7v3l-4-4 4-4v3h11a2 2 0 0 0 2-2v-3z\"/>"}, "single": {"label": "单曲循环", "icon": "<path d=\"m17 2 4 4-4 4V7H6a2 2 0 0 0-2 2v3H2V9a4 4 0 0 1 4-4h11zm5 10v3a4 4 0 0 1-4 4H7v3l-4-4 4-4v3h11a2 2 0 0 0 2-2v-3zM12 9h2v6h-2v-4h-1V9z\"/>"}}
+let playbackOrder='sequential'
+const orderKeys=Object.keys(PLAYBACK_ORDERS)
+function closeOrderMenu(restoreFocus=false){
+  $('playbackOrderMenu').hidden=true
+  $('playbackOrder').setAttribute('aria-expanded','false')
+  if(restoreFocus)$('playbackOrder').focus()
+}
+function openOrderMenu(focusLast=false){
+  closeVolumePopovers()
+  $('playbackOrderMenu').hidden=false
+  $('playbackOrder').setAttribute('aria-expanded','true')
+  $('order-'+(focusLast?orderKeys[orderKeys.length-1]:playbackOrder)).focus()
+}
+function setPlaybackOrder(order,{persist=true,focus=true}={}){
+  if(!orderKeys.includes(order))return
+  const setting=PLAYBACK_ORDERS[order]
+  playbackOrder=order;shuffle=order==='shuffle';loopMode=order==='repeat'?1:order==='single'?2:0
+  $('playbackOrderLabel').textContent=setting.label
+  $('playbackOrderIcon').innerHTML=setting.icon
+  $('playbackOrder').setAttribute('aria-label','播放顺序：'+setting.label)
+  for(const key of orderKeys)$('order-'+key).setAttribute('aria-checked',String(key===order))
+  if(persist)savePlaybackPreferences()
+  closeOrderMenu(focus)
+}
+$('playbackMode').onclick=()=>{closeOrderMenu();return setPlaybackMode(playbackMode==='audio'?'video':'audio')}
+$('playbackOrder').onclick=()=>{$('playbackOrderMenu').hidden?openOrderMenu():closeOrderMenu()}
+$('playbackOrder').onkeydown=event=>{
+  if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();openOrderMenu(event.key==='ArrowUp')}
+}
+for(const key of orderKeys)$('order-'+key).onclick=()=>setPlaybackOrder(key)
+$('playbackOrderMenu').onkeydown=event=>{
+  const index=orderKeys.indexOf(document.activeElement?.id.replace('order-',''))
+  let target
+  if(event.key==='ArrowDown')target=(index+1)%orderKeys.length
+  else if(event.key==='ArrowUp')target=(index+orderKeys.length-1)%orderKeys.length
+  else if(event.key==='Home')target=0
+  else if(event.key==='End')target=orderKeys.length-1
+  else if(event.key==='Escape'){event.preventDefault();closeOrderMenu(true);return}
+  else if(event.key==='Tab'){closeOrderMenu();return}
+  if(target!==undefined){event.preventDefault();$('order-'+orderKeys[target]).focus()}
+}
+document.addEventListener('pointerdown',event=>{if(!event.target.closest('#orderPicker'))closeOrderMenu()})
+document.addEventListener('focusin',event=>{if(!event.target.closest('#orderPicker'))closeOrderMenu()})
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('playbackOrderMenu').hidden){event.preventDefault();closeOrderMenu(true)}})
+let searchTimer
+$('search').oninput=()=>{ clearTimeout(searchTimer); searchTimer=setTimeout(()=>{ invalidateRows();listScroller.scrollTop=0;renderList() },90) }
 $('curtain').onclick=()=>$('curtain').classList.remove('show') // 点击任意位置关闭
 // 点左下角唱片主动打开幕布
 $('disc').onclick=(e)=>{ e.stopPropagation(); if(current>=0 && queue[current]){ showCurtain(queue[current]) } else { toast('还没有播放歌曲') } }
@@ -585,80 +900,61 @@ $('btnImport').onclick=async()=>{
   $('importModal').classList.add('show')
 }
 
-// ===== MV 管理（可加入列表、连续播放、随机、循环）=====
-let mvList=[], mvIndex=-1, mvShuffle=false, mvLoop=0
+// ===== MV 视图，与音乐共用当前歌单和播放顺序 =====
 const mvVideo=$('mvVideo'), ICON_MV_PLAY='<path d="M8 5v14l11-7z"/>', ICON_MV_PAUSE='<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>'
 function setMvPlayIcon(on){ $('mvPlayIcon').innerHTML=on?ICON_MV_PAUSE:ICON_MV_PLAY }
 const paintMvSeek=bindSeekBar('mvSeekBar','mvSeekFill','mvSeekThumb',()=>mvVideo.duration,()=>mvVideo.currentTime,(p)=>{ if(mvVideo.duration)mvVideo.currentTime=p/100*mvVideo.duration })
-function loopMvSeek(){
-  if(mvVideo.duration && Number.isFinite(mvVideo.duration)){
-    const p=Math.max(0,Math.min(100,mvVideo.currentTime/mvVideo.duration*100))
-    paintMvSeek(p)
-    $('mvCur').textContent=fmt(mvVideo.currentTime)
-    $('mvDur').textContent=fmt(mvVideo.duration)
-  }
-  requestAnimationFrame(loopMvSeek)
-}
-requestAnimationFrame(loopMvSeek)
-function mvLoadedMeta(){ if(Number.isFinite(mvVideo.duration)) $('mvDur').textContent=fmt(mvVideo.duration) }
 function mvTimeUpdate(){
-  const p=mvVideo.duration?mvVideo.currentTime/mvVideo.duration*100:0
-  paintMvSeek(p)
-  $('mvCur').textContent=fmt(mvVideo.currentTime)
-  if(Number.isFinite(mvVideo.duration)) $('mvDur').textContent=fmt(mvVideo.duration)
-  setMvPlayIcon(!mvVideo.paused)
+  if(!interfaceActive()||!$('mvWrap').classList.contains('show'))return
+  const duration=mvVideo.duration
+  paintMvSeek(Number.isFinite(duration)&&duration>0?mvVideo.currentTime/duration*100:0)
+  const time=fmt(mvVideo.currentTime),total=fmt(duration)
+  if($('mvCur').textContent!==time)$('mvCur').textContent=time
+  if(Number.isFinite(duration)&&$('mvDur').textContent!==total)$('mvDur').textContent=total
 }
+const mvLoadedMeta=mvTimeUpdate
 mvVideo.addEventListener('loadedmetadata',mvLoadedMeta)
 mvVideo.addEventListener('timeupdate',mvTimeUpdate)
-mvVideo.addEventListener('play',()=>setMvPlayIcon(true))
-mvVideo.addEventListener('pause',()=>setMvPlayIcon(false))
-$('mvPlay').onclick=()=>{ if(mvVideo.paused) mvVideo.play(); else mvVideo.pause() }
-mvVideo.onclick=()=>{ if(mvVideo.paused) mvVideo.play(); else mvVideo.pause() }
-$('mvPrev2').onclick=()=>mvPrev(); $('mvNext2').onclick=()=>mvNext()
-function setMvVolume(v){ mvVideo.volume=v/100; $('mvVolume').value=v; $('mvVolume').style.setProperty('--v',v+'%'); $('mvVolIcon').innerHTML=v===0?'<path d="M3 9v6h4l5 5V4L7 9H3zm13.6 3l2.4-2.4-1.4-1.4-2.4 2.4L12.8 8l-1.4 1.4 2.4 2.4-2.4 2.4 1.4 1.4 2.4-2.4 2.4 2.4 1.4-1.4-2.4-2.4z"/>':'<path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.8-1-3.3-2.5-4v8c1.5-.7 2.5-2.2 2.5-4z"/>' }
-$('mvVolume').oninput=e=>setMvVolume(Number(e.target.value))
-setMvVolume(80)
-$('mvMute').onclick=()=>{ setMvVolume(mvVideo.volume>0?0:80) }
-$('mvFull').onclick=()=>{ if(document.fullscreenElement) document.exitFullscreen(); else $('mvWrap').requestFullscreen?.() }
-async function initMv(){ const d=await api.getData(); mvList=d.mvList||[]; $('mvBadge').textContent=mvList.length }
-async function addMv(s){ mvList=await api.addMv(s); $('mvBadge').textContent=mvList.length; toast('已加入 MV 收藏') }
-function pauseMusic(){ if(!audio.paused){ audio.pause(); playing=false; setPlayingUI(false) } $('curtain').classList.remove('show') }
-async function openMV(s, fromList=false){
-  pauseMusic() // MV 与音乐互斥
-  if(!fromList && !mvList.some(m=>m.bvid===s.bvid)) await addMv(s)
-  toast('正在加载 MV…')
-  try{
-    const r=await api.playUrl(s.bvid,s.cid)
-    const v=$('mvVideo'); v.src=r.url; $('mvTitle').textContent=s.title
-    mvIndex=mvList.findIndex(m=>m.bvid===s.bvid)
-    $('mvWrap').classList.add('show'); v.play()
-  }catch(e){toast(e.message)}
+mvVideo.addEventListener('play',()=>{if(playbackMode==='video'){playing=true;setPlayingUI(true);updateSongState()}})
+mvVideo.addEventListener('pause',()=>{if(playbackMode==='video'){playing=false;setPlayingUI(false);updateSongState()}})
+$('mvPlay').onclick=toggle
+mvVideo.onclick=toggle
+$('mvPrev2').onclick=prev; $('mvNext2').onclick=()=>next()
+const setMvVolume=bindVolume(mvVideo,'mvVolume','mvVolumeValue','mvVolumeToggle',80)
+$('mvFull').onclick=()=>{ const result=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();result?.catch(error=>toast('全屏失败：'+error.message)) }
+async function openMV(song){
+  const index=queue.findIndex(item=>item.bvid===song.bvid&&item.cid===song.cid)
+  if(index<0)return
+  if(index===current)return setPlaybackMode('video')
+  playbackMode='video'
+  savePlaybackPreferences()
+  return play(index)
 }
-function playMvIndex(i){
-  if(i<0||i>=mvList.length)return
-  pauseMusic()
-  mvIndex=i; const s=mvList[i]
-  api.playUrl(s.bvid,s.cid).then(r=>{ const v=$('mvVideo'); v.src=r.url; $('mvTitle').textContent=s.title; $('mvWrap').classList.add('show'); v.play() }).catch(e=>toast(e.message))
-}
-function mvNext(auto=false){
-  if(!mvList.length)return
-  if(auto&&mvLoop===2){ $('mvVideo').currentTime=0; $('mvVideo').play(); return }
-  let i=mvShuffle?Math.floor(Math.random()*mvList.length):mvIndex+1
-  if(!mvShuffle&&i>=mvList.length){ if(mvLoop===1)i=0; else return }
-  playMvIndex(i)
-}
-function mvPrev(){ if(mvList.length)playMvIndex((mvIndex-1+mvList.length)%mvList.length) }
-$('mvVideo').onended=()=>mvNext(true)
-$('mvClose').onclick=()=>{ $('mvVideo').pause(); $('mvVideo').src=''; $('mvWrap').classList.remove('show') }
-$('mvAdd').onclick=async()=>{ if(mvIndex>=0) await addMv(mvList[mvIndex]) }
-$('mvShuffle').onclick=()=>{ mvShuffle=!mvShuffle; $('mvShuffle').classList.toggle('on',mvShuffle); toast(mvShuffle?'MV 随机开':'MV 随机关') }
-$('mvLoop').onclick=()=>{ mvLoop=(mvLoop+1)%3; $('mvLoop').classList.toggle('on',mvLoop>0); $('mvLoopIcon').innerHTML=mvLoop===2?'<path d="M12 4V1L8 5l4 4V6c3.3 0 6 2.7 6 6 0 1.2-.4 2.3-1 3.2l1.5 1.5c1-1.3 1.5-3 1.5-4.7 0-4.4-3.6-8-8-8z"/><text x="12" y="17" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">1</text>':'<path d="M12 4V1L8 5l4 4V6c3.3 0 6 2.7 6 6 0 1.2-.4 2.3-1 3.2l1.5 1.5c1-1.3 1.5-3 1.5-4.7 0-4.4-3.6-8-8-8zm0 16c-3.3 0-6-2.7-6-6 0-1.2.4-2.3 1-3.2L5.5 9.3C4.5 10.6 4 12.3 4 14c0 4.4 3.6 8 8 8v3l4-4-4-4z"/>'; toast(['MV 顺序','MV 列表循环','MV 单曲循环'][mvLoop]) }
-$('mvEntry').onclick=()=>{
-  if(!mvList.length){ toast('还没有收藏 MV：点歌曲行的 MV 即可收藏'); return }
-  playMvIndex(0)
-}
+mvVideo.onended=()=>{if(playbackMode==='video')next(true)}
+$('mvClose').onclick=()=>setPlaybackMode('audio')
+bindVolumePopover('musicVolumeControl','volumeToggle','volumePopover','volume')
+bindVolumePopover('mvVolumeControl','mvVolumeToggle','mvVolumePopover','mvVolume')
+setPlaybackOrder(orderKeys.includes(playbackPreferences.order)?playbackPreferences.order:'sequential',{persist:false,focus:false})
+syncPlaybackModeUI()
 
-init(); initMv()
+function refreshWindowActivity(){
+  const active=interfaceActive()
+  document.body.classList.toggle('window-inactive',!active)
+  if(!active){
+    closeVolumePopovers();closeOrderMenu()
+    if(listFrame){cancelAnimationFrame(listFrame);listFrame=0;rowsPending=true}
+    return
+  }
+  if(rowsPending){rowsPending=false;renderList()}
+  setPlayingUI(playing);updateSongState();updateMusicSeek();mvTimeUpdate()
+}
+function setWindowActive(active){windowActive=Boolean(active);refreshWindowActivity()}
+document.addEventListener('visibilitychange',refreshWindowActivity)
+window.addEventListener('blur',()=>setWindowActive(false))
+window.addEventListener('focus',()=>setWindowActive(true))
+api.onWindowActive?.(setWindowActive)
+refreshWindowActivity()
+init().catch(e=>toast('加载失败：'+e.message))
 </script>
 </body>
 </html>
