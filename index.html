@@ -441,7 +441,7 @@ const DEFAULT_COVER = 'default-cover.svg'
 const audio = $('audio')
 let data = { cookie:'', mid:'', playlists:[], activeId:'' }
 let queue = [], current = -1, playing = false
-let shuffle = false, loopMode = 0
+let shuffle = false, loopMode = 0, nextUp = -1
 let playRequest=0, loadingPlayback=false
 const PLAYBACK_PREFERENCES_KEY='bili-music.playback-preferences.v1'
 function readPlaybackPreferences(){
@@ -500,7 +500,7 @@ async function selectActive(id){
   $('heroTag').textContent='NOW PLAYING LIST'
   $('heroTitle').textContent=p?p.name:'我的音乐'
   $('heroDesc').textContent=p?`${p.count} 首歌曲 · 来自 B 站收藏夹`:'从 B 站收藏夹导入，像音乐管理器一样播放'
-  current=-1; invalidateRows(); listScroller.scrollTop=0; renderPlaylists(); renderList(); updatePlayer(); if(previousActiveId!==id)save()
+  current=-1; nextUp=-1; invalidateRows(); listScroller.scrollTop=0; renderPlaylists(); renderList(); updatePlayer(); if(previousActiveId!==id)save()
   if(p){
     try{
       const songs=await api.getPlaylist(id)
@@ -590,17 +590,10 @@ $('ctxPlayNext').onclick=(e)=>{
   if(!ctxSong)return
   const idx=queue.findIndex(x=>x.bvid===ctxSong.bvid&&x.cid===ctxSong.cid)
   if(idx<0)return
-  if(shuffle){
-    // 随机模式：下一首由随机规则决定，直接播放这首歌
-    play(idx); return
-  }
-  // 顺序 / 列表循环 / 单曲循环：把这首歌移到「当前播放之后」并立即播放
-  const item=queue.splice(idx,1)[0]
-  if(current>idx) current--
-  const insertAt=current<0?0:Math.min(current+1,queue.length)
-  queue.splice(insertAt,0,item)
-  invalidateRows(); renderList(); play(insertAt)
-  toast('已插到下一首播放')
+  // 不立即播放、不改变原有队列顺序：只标记为「下一首播放」
+  nextUp = idx
+  updateSongState()
+  toast('已加入下一首播放：'+ctxSong.title)
 }
 
 function showCurtain(s){
@@ -708,6 +701,10 @@ function toggle(){
 }
 function next(auto=false){
   if(!queue.length)return
+  if(nextUp>=0 && nextUp<queue.length){
+    const index=nextUp; nextUp=-1
+    return play(index)
+  }
   if(auto&&loopMode===2){const media=activeMedia();media.currentTime=0;media.play().catch(error=>toast(error.message));return}
   let index=shuffle?Math.floor(Math.random()*queue.length):current+1
   if(!shuffle&&index>=queue.length){

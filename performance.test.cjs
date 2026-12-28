@@ -167,13 +167,18 @@ test('closing MV during URL resolution cannot reopen it',async()=>{
   await pending
   assert.equal(r.nodes.get('mvWrap').classList.contains('show'),false)
 })
-test('search and queue ordering continue to work after play-next',async()=>{
+test('play-next queues a song without changing order or autoplaying',async()=>{
   const r=await setup(10)
-  r.eval('current=0;ctxSong=queue[4]')
+  r.eval('current=0;ctxSong=queue[4];playing=false')
   r.nodes.get('ctxPlayNext').onclick({stopPropagation(){}})
   await r.ready()
-  assert.equal(r.eval('queue[1].cid'),5)
-  assert.equal(r.eval('current'),1)
+  assert.equal(r.eval('nextUp'),4)
+  assert.equal(r.eval('current'),0)
+  assert.equal(r.eval('queue[1].cid'),2)
+  r.eval('next()')
+  await r.ready()
+  assert.equal(r.eval('current'),4)
+  assert.equal(r.eval('nextUp'),-1)
 })
 test('renderer escapes remote titles and cover attributes',async()=>{
   const r=await setup(1)

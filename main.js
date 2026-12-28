@@ -75,7 +75,7 @@ async function favItems(pid, cookie) {
       bvid: m.bvid, cid: 0, title: m.title, author: m.owner?.name || '', duration: m.duration || 0,
       cover: m.cover || '', favId: String(pid),
     })
-    if (medias.length < 40) break // 最后一页
+    if (!d?.has_more || medias.length === 0) break // B 站实际每页可能不足 ps（如 39 条）但仍有后续页，以 has_more 为准
   }
   return { items: all }
 }
