@@ -130,7 +130,38 @@ pub fn run() -> eframe::Result<()> {
             .with_min_inner_size([900.0, 600.0]),
         ..Default::default()
     };
-    eframe::run_native("B 站音乐", options, Box::new(|_cc| Ok(Box::new(AppState::new()))))
+    eframe::run_native("B 站音乐", options, Box::new(|cc| {
+        install_cjk_fonts(&cc.egui_ctx);
+        Ok(Box::new(AppState::new()))
+    }))
+}
+
+/// egui 默认字体不含中文，从系统字体目录加载一个中文字体作为回退。
+fn install_cjk_fonts(ctx: &egui::Context) {
+    for path in [
+        r"C:\Windows\Fonts\msyh.ttc",
+        r"C:\Windows\Fonts\simhei.ttf",
+        r"C:\Windows\Fonts\simsun.ttc",
+    ] {
+        if let Ok(bytes) = std::fs::read(path) {
+            let mut fonts = egui::FontDefinitions::default();
+            fonts
+                .font_data
+                .insert("cjk".to_owned(), std::sync::Arc::new(egui::FontData::from_owned(bytes)));
+            fonts
+                .families
+                .entry(egui::FontFamily::Proportional)
+                .or_default()
+                .insert(0, "cjk".to_owned());
+            fonts
+                .families
+                .entry(egui::FontFamily::Monospace)
+                .or_default()
+                .push("cjk".to_owned());
+            ctx.set_fonts(fonts);
+            return;
+        }
+    }
 }
 
 impl eframe::App for AppState {
