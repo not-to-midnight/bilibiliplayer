@@ -22,7 +22,7 @@ fn get(url: &str, cookie: &str, referer: &str) -> Result<Value, String> {
         .into_json()
         .map_err(|e| format!("解析失败: {}", e))?;
     if v.get("code").and_then(|c| c.as_i64()) != Some(0) {
-        return Err(format!("B站接口返回 {}: {}", v["code"], v["message"]));
+        return Err(format!("B站接口返回 {}: {}", v.get("code").cloned().unwrap_or_default(), v.get("message").cloned().unwrap_or_default()));
     }
     Ok(v["data"].clone())
 }
@@ -74,7 +74,7 @@ pub fn import_folder(folder: &Folder, cookie: &str) -> Result<Vec<Song>, String>
             continue;
         };
         let title = v["title"].as_str().unwrap_or(&bvid).to_string();
-        let author = v["owner"]["name"].as_str().unwrap_or("").to_string();
+        let author = v.get("owner").and_then(|o| o.get("name")).and_then(|n| n.as_str()).unwrap_or("").to_string();
         let cover = v["pic"].as_str().unwrap_or("").to_string();
         let pages = v["pages"].as_array().cloned().unwrap_or_default();
         if pages.len() > 1 {
@@ -152,13 +152,14 @@ pub fn play_url(bvid: &str, cid: u64, cookie: &str, audio_only: bool) -> Result<
     let url = format!("https://api.bilibili.com/x/player/playurl?bvid={bvid}&cid={cid}&qn=64&fnval={fnval}&fourk=0");
     let d = get(&url, cookie, "https://www.bilibili.com/")?;
     if audio_only {
-        if let Some(a) = d["dash"]["audio"].as_array().and_then(|a| a.first()) {
-            if let Some(u) = a["baseUrl"].as_str().or_else(|| a["base_url"].as_str()) {
+        if let Some(a) = d.get("dash").and_then(|x| x.get("audio")).and_then(|a| a.as_array()).and_then(|a| a.first()) {
+            if let Some(u) = a.get("baseUrl").and_then(|u| u.as_str()).or_else(|| a.get("base_url").and_then(|u| u.as_str())) {
                 return Ok(u.to_string());
             }
         }
     }
-    d["durl"][0]["url"].as_str().map(|s| s.to_string())
+    d.get("durl").and_then(|x| x.as_array()).and_then(|a| a.first())
+        .and_then(|x| x.get("url")).and_then(|u| u.as_str()).map(|s| s.to_string())
         .ok_or_else(|| "未获取到播放地址（可能需要登录或视频不可播）".into())
 }
 
