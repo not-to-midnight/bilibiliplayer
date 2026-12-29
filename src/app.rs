@@ -132,8 +132,9 @@ impl AppState {
         if finished && self.player.playing && self.current.is_some() {
             if let Some(next) = self.next_index() { self.next_up = None; self.play_index(next); }
         }
+        // 进度条要跟得上，播放中 200ms 刷新一次（原 300ms 会显得进度「慢半拍」）
         if self.player.playing {
-            ctx.request_repaint_after(Duration::from_millis(300));
+            ctx.request_repaint_after(Duration::from_millis(200));
         }
     }
 }
@@ -379,6 +380,16 @@ impl eframe::App for AppState {
         egui::CentralPanel::default().frame(
             egui::Frame::new().fill(Color32::from_rgb(255, 255, 255)).inner_margin(egui::Margin::symmetric(24, 16)),
         ).show(ctx, |ui| {
+            // 歌单标题 + 统计
+            let (pl_name, pl_count) = self.data.playlists.iter()
+                .find(|p| p.id == self.data.active_id)
+                .map(|p| (p.name.clone(), p.songs.len()))
+                .unwrap_or_else(|| ("我的音乐".to_string(), 0));
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(pl_name).size(20.0).strong().color(Color32::from_rgb(30, 34, 48)));
+                ui.label(RichText::new(format!("{pl_count} 首 · 来自 B 站收藏夹")).size(12.0).color(Color32::from_rgb(150, 156, 170)));
+            });
+            ui.add_space(8.0);
             ui.horizontal(|ui| {
                 ui.label(RichText::new("🔍").size(14.0));
                 ui.add(egui::TextEdit::singleline(&mut self.search).hint_text("搜索歌曲 / UP 主…")
