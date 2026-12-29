@@ -12,7 +12,7 @@ Remove-Item Env:ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
 npx electron .
 ```
 
-桌面版本使用项目内的 `dist/electron.exe`。已有该运行时的用户可以双击 `启动.bat`，或执行 `npm start`。Electron 运行时与 `node_modules` 不纳入 Git。
+桌面版本使用项目内的 `dist/electron.exe`。已有该运行时的用户执行 `npm run build`，会将最新应用写入 `dist/resources/app`，然后双击 `启动.bat` 或 `dist/electron.exe`，也可执行 `npm start` 启动构建版。后续修改源码需要重新执行 `npm run build`。Electron 运行时与 `node_modules` 不纳入 Git。
 
 ## 使用
 
@@ -61,6 +61,7 @@ node selftest.mjs
 | `index.html` | 界面和播放控制，无构建步骤 |
 | `performance.cjs` | 数据存储、播放地址缓存和并发控制 |
 | `window-activity.cjs` | 窗口焦点和可见状态通知 |
+| `scripts/build.cjs` | 将最新代码打包到现有 Electron 运行时并校验文件 |
 | `renderer-harness.cjs` | 离线渲染测试夹具 |
 | `*.test.cjs` | 离线测试 |
 | `default-cover.svg` | 默认封面 |
