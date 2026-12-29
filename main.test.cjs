@@ -53,7 +53,7 @@ test('main IPC audio and video modes are distinct; changing login invalidates ca
     assert.equal(requests.length,3);assert.equal(requests.at(-1).cookie,'fixture-cookie')
   }finally{await m.cleanup()}
 })
-test('folder import expands multipage videos in order and persists alongside concurrent MV/selection changes',async()=>{
+test('folder import keeps multipage videos as one collection with parts and preserves order',async()=>{
   let active=0,peak=0
   const m=await mainFixture(seed(),async url=>{
     if(url.includes('resource/list'))return {ok:true,json:async()=>({code:0,data:{medias:Array.from({length:6},(_,i)=>({bvid:'BV'+i,title:'Video '+i,owner:{name:'Artist'}}))}})}
@@ -66,7 +66,9 @@ test('folder import expands multipage videos in order and persists alongside con
     await m.invoke('add-mv',{bvid:'Other',cid:9})
     await m.invoke('set-active','4')
     const pl=await importing
-    assert.equal(pl.songs.length,12);assert.equal(pl.songs[3].cid,11)
+    assert.equal(pl.songs.length,6)
+    assert.equal(pl.songs[0].parts.length,2);assert.equal(pl.songs[0].parts[1].cid,1)
+    assert.equal(pl.songs[1].bvid,'BV1');assert.equal(pl.songs[1].parts[0].cid,10);assert.equal(pl.songs[1].parts[1].cid,11)
     assert.equal(peak,3)
     const data=JSON.parse(await fs.readFile(m.file,'utf8'))
     assert.equal(data.activeId,'4');assert.equal(data.mvList.length,1);assert.equal(data.playlists.length,2)

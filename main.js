@@ -45,7 +45,49 @@ app.on('before-quit', event => {
 })
 
 // ---- 数据持久化 ----
-async function loadData() { return store.load() }
+// 把摊平的多 P 条目归并为「一个合集歌曲 + parts 小节列表」（兼容旧数据）
+function collapseParts(songs){
+  const out=[], byBvid=new Map()
+  for(const s of songs||[]){
+    const key=s.bvid
+    if(s.from==='multi' || (s.page && s.page>1)){
+      const part={cid:s.cid,title:(s.title||'').replace(/^.*? - P\d+\s*/,''),duration:s.duration||0,page:s.page||1}
+      if(!byBvid.has(key)){
+        const baseTitle=(s.title||'').replace(/\s*-\s*P\d+\s*.*$/,'').trim()
+        const entry={bvid:key,cid:s.cid,title:baseTitle,author:s.author||'',cover:s.cover||'',duration:0,
+          favId:s.favId,parts:[part]}
+        byBvid.set(key,entry);out.push(entry)
+      }else{
+        const e=byBvid.get(key)
+        e.parts.push(part)
+        e.duration+=part.duration
+        e.cover=e.cover||s.cover||''
+        e.author=e.author||s.author||''
+      }
+    }else{
+      const entry={...s}
+      if(!byBvid.has(key))byBvid.set(key,entry)
+      out.push(entry)
+    }
+  }
+  // 只有 1 个 part 的「合集」也视为普通单曲
+  for(const e of byBvid.values()) if(e.parts && e.parts.length===1){ e.cid=e.parts[0].cid; e.duration=e.parts[0].duration; delete e.parts }
+  return out
+}
+async function loadData(){
+  const d=await store.load()
+  if(d && Array.isArray(d.playlists)){
+    let changed=false
+    for(const p of d.playlists){
+      if(Array.isArray(p.songs) && p.songs.some(s=>s.from==='multi'||(s.page&&s.page>1))){
+        const collapsed=collapseParts(p.songs)
+        if(collapsed.length!==p.songs.length){p.songs=collapsed;p.count=collapsed.length;changed=true}
+      }
+    }
+    if(changed)await store.save(d)
+  }
+  return d
+}
 async function saveData(d) { return store.save(d) }
 
 // ---- B 站 API ----
@@ -147,17 +189,19 @@ ipcMain.handle('import-folder', async (_e, folder) => {
       const author = v.owner?.name || it.author
       const cover = v.pic || it.cover
       const pages = v.pages || []
+      const title = v.title || it.title
       if (pages.length > 1) {
-        for (const pg of pages) {
-          enriched.push({
-            bvid: it.bvid, cid: pg.cid,
-            title: pages.length > 1 ? `${v.title || it.title} - P${pg.page} ${pg.part || ''}`.trim() : (v.title || it.title),
-            author, cover, duration: pg.duration || 0, favId: String(folder.id),
-            page: pg.page, from: 'multi',
-          })
-        }
+        // 一个多 P 视频 = 一首合集歌曲，parts 为小节列表；下一首不会进入小节
+        enriched.push({
+          bvid: it.bvid, cid: pages[0].cid, title, author, cover,
+          duration: pages.reduce((sum, pg) => sum + (pg.duration || 0), 0),
+          favId: String(folder.id),
+          parts: pages.map(pg => ({
+            cid: pg.cid, page: pg.page, title: pg.part || `P${pg.page}`, duration: pg.duration || 0,
+          })),
+        })
       } else {
-        enriched.push({ ...it, cid: v.cid, title: v.title || it.title, author, cover, duration: v.duration || it.duration })
+        enriched.push({ ...it, cid: v.cid, title, author, cover, duration: v.duration || it.duration })
       }
     } catch { enriched.push(it) }
     return enriched

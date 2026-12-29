@@ -107,6 +107,17 @@
   .dur{color:#8a90a0;font-size:12px;font-variant-numeric:tabular-nums}
   .mv-badge{display:inline-flex;align-items:center;padding:4px 10px;border-radius:20px;font-size:11px;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--pink),var(--purple));box-shadow:0 3px 10px #fb729955;transition:.2s}
   .mv-badge:hover{transform:scale(1.08)}
+  .parts-badge{display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border-radius:20px;font-size:11px;font-weight:600;color:#8561b5;background:rgba(155,107,255,.1);border:1px solid rgba(155,107,255,.25);white-space:nowrap;transition:.2s}
+  .parts-badge:hover{background:rgba(155,107,255,.2)}
+  .parts-badge.open{background:linear-gradient(135deg,var(--purple),var(--blue));color:#fff;border-color:transparent}
+  .parts-panel{position:fixed;z-index:32;width:420px;max-height:340px;overflow-y:auto;padding:8px;border-radius:16px;background:rgba(255,255,255,.96);backdrop-filter:blur(24px);border:1px solid #fff;box-shadow:0 16px 48px rgba(80,90,140,.28)}
+  .parts-panel .parts-head{padding:8px 12px 10px;font-size:13px;font-weight:700;color:#2b2f3a;border-bottom:1px solid #eceef5;margin-bottom:6px}
+  .parts-panel .part-row{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;cursor:pointer;font-size:12px;color:#3d4352}
+  .parts-panel .part-row:hover{background:rgba(251,114,153,.1)}
+  .parts-panel .part-row.active{color:#c2185b;background:linear-gradient(90deg,#fb729922,#00a1d612);font-weight:600}
+  .parts-panel .part-no{color:#9aa0b0;min-width:30px;text-align:center;font-variant-numeric:tabular-nums}
+  .parts-panel .part-title{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .parts-panel .part-dur{color:#9aa0b0;font-variant-numeric:tabular-nums}
   .eq{display:inline-flex;gap:2px;align-items:flex-end;height:13px;margin-left:8px}
   .eq i{width:2px;background:linear-gradient(var(--pink),var(--blue));border-radius:2px;animation:eq .9s ease-in-out infinite alternate}
   .eq i:nth-child(1){height:6px}.eq i:nth-child(2){height:12px;animation-delay:.2s}.eq i:nth-child(3){height:8px;animation-delay:.4s}
@@ -431,6 +442,7 @@
   </div>
 </div>
 <div class="ctx-menu" id="ctxMenu"><button id="ctxPlayNext">▶ 下一首播放</button></div>
+<div class="parts-panel" id="partsPanel" hidden></div>
 <div id="toast"></div>
 <audio id="audio" preload="none"></audio>
 
@@ -541,7 +553,8 @@ function renderList(){
     const {song:s,index}=rows[i]
     const row=document.createElement('div');row.className='song';row.dataset.index=index
     row.style.transform=`translateY(${i*ROW_HEIGHT}px)`
-    row.innerHTML=`<span class="idx">${i+1}</span><div class="row-cover"><img loading="lazy" decoding="async" src="${esc(s.cover||DEFAULT_COVER)}" alt=""><span class="title-t">${esc(s.title)}</span><span class="eq" hidden><i></i><i></i><i></i></span></div><span class="author">${esc(s.author)}</span><span class="dur">${fmt(s.duration)}</span><span><span class="mv-badge" title="播放 MV">♪ MV</span></span>`
+    const partsBadge=s.parts&&s.parts.length>1?`<span class="parts-badge" title="展开小节">▾ ${s.parts.length} 小节</span>`:''
+    row.innerHTML=`<span class="idx">${i+1}</span><div class="row-cover"><img loading="lazy" decoding="async" src="${esc(s.cover||DEFAULT_COVER)}" alt=""><span class="title-t">${esc(s.title)}</span>${partsBadge}<span class="eq" hidden><i></i><i></i><i></i></span></div><span class="author">${esc(s.author)}</span><span class="dur">${fmt(s.duration)}</span><span><span class="mv-badge" title="播放 MV">♪ MV</span></span>`
     row.querySelector('img').onerror=function(){this.onerror=null;this.src=DEFAULT_COVER}
     rowNodes.set(index,row);fragment.appendChild(row)
   }
@@ -557,9 +570,33 @@ function updateSongState(){
     const eq=row.querySelector('.eq');eq.hidden=!(active&&playing);eq.style.display=active&&playing?'inline-flex':'none'
   }
 }
+// ===== 合集小节面板 =====
+let openPartsIndex=-1
+function closePartsPanel(){openPartsIndex=-1;$('partsPanel').hidden=true;document.querySelectorAll('.parts-badge.open').forEach(el=>el.classList.remove('open'))}
+function showPartsPanel(index,anchor){
+  const song=queue[index]
+  if(!song||!song.parts||song.parts.length<2)return
+  if(openPartsIndex===index){closePartsPanel();return}
+  openPartsIndex=index
+  document.querySelectorAll('.parts-badge.open').forEach(el=>el.classList.remove('open'))
+  if(anchor)anchor.classList.add('open')
+  const panel=$('partsPanel')
+  const activePart=current===index?activePartIndex:-1
+  panel.innerHTML=`<div class="parts-head">${esc(song.title)} · ${song.parts.length} 个小节</div>`+
+    song.parts.map((p,pi)=>`<div class="part-row${pi===activePart?' active':''}" data-part="${pi}"><span class="part-no">P${p.page||pi+1}</span><span class="part-title">${esc(p.title)}</span><span class="part-dur">${fmt(p.duration)}</span></div>`).join('')
+  panel.querySelectorAll('.part-row').forEach(el=>{
+    el.onclick=ev=>{ev.stopPropagation();const pi=Number(el.dataset.part);closePartsPanel();playPart(index,pi)}
+  })
+  panel.hidden=false
+  const r=anchor.getBoundingClientRect()
+  panel.style.left=Math.max(12,Math.min(r.left,window.innerWidth-432))+'px'
+  panel.style.top=Math.max(12,r.top-panel.offsetHeight-8)+'px'
+}
+document.addEventListener('click',e=>{if(!$('partsPanel').hidden&&!e.target.closest('#partsPanel')&&!e.target.closest('.parts-badge'))closePartsPanel()})
 listBox.addEventListener('click',event=>{
   const row=event.target.closest('.song');if(!row)return
   const index=Number(row.dataset.index),song=queue[index];if(!song)return
+  if(event.target.closest('.parts-badge')){showPartsPanel(index,event.target.closest('.parts-badge'));return}
   if(event.target.closest('.mv-badge'))openMV(song);else play(index)
 })
 listBox.addEventListener('contextmenu',event=>{
@@ -655,22 +692,33 @@ async function setPlaybackMode(mode){
   if(current>=0&&queue[current])return play(current,{position,autoplay})
   syncPlaybackModeUI()
 }
-async function play(idx,{position=0,autoplay=true}={}){
+let activePartIndex=0 // 当前合集正在播放的小节序号
+function resolvePlayTarget(song,part){
+  if(song.parts&&song.parts.length){
+    const pi=Math.max(0,Math.min(song.parts.length-1,part||0))
+    const p=song.parts[pi]
+    return {cid:p.cid,title:`${song.title} · P${p.page||pi+1} ${p.title}`,duration:p.duration||0,part:pi}
+  }
+  return {cid:song.cid,title:song.title,duration:song.duration||0,part:0}
+}
+function playPart(index,pi){return play(index,{part:pi})}
+async function play(idx,{position=0,autoplay=true,part=null}={}){
   if(idx<0||idx>=queue.length)return
   const request=++playRequest,mode=playbackMode
   releaseMedia();loadingPlayback=true;playing=false
   current=idx
-  const song=queue[idx],media=activeMedia()
+  const song=queue[idx],target=resolvePlayTarget(song,part),media=activeMedia()
+  activePartIndex=target.part
   $('curtain').classList.remove('show')
-  $('nowTitle').textContent=song.title;$('nowAuthor').textContent=song.author
-  $('mvTitle').textContent=song.title
+  $('nowTitle').textContent=target.title;$('nowAuthor').textContent=song.author
+  $('mvTitle').textContent=target.title
   $('discCover').src=song.cover||DEFAULT_COVER
   $('discCover').onerror=()=>{$('discCover').onerror=null;$('discCover').src=DEFAULT_COVER}
   $('cur').textContent=$('mvCur').textContent=fmt(position)
-  $('dur').textContent=$('mvDur').textContent=fmt(song.duration)
+  $('dur').textContent=$('mvDur').textContent=fmt(target.duration)
   syncPlaybackModeUI();setPlayingUI(false);updateSongState()
   try{
-    let result=await api.playUrl(song.bvid,song.cid,mode)
+    let result=await api.playUrl(song.bvid,target.cid,mode)
     if(request!==playRequest)return
     media.preload=autoplay?'auto':'metadata'
     media.src=result.url;restorePosition(media,position,request)
@@ -678,7 +726,7 @@ async function play(idx,{position=0,autoplay=true}={}){
       try{await media.play()}
       catch(error){
         if(mode!=='audio'||!result.audioOnly||request!==playRequest)throw error
-        result=await api.playUrl(song.bvid,song.cid,'video')
+        result=await api.playUrl(song.bvid,target.cid,'video')
         if(request!==playRequest)return
         media.src=result.url;restorePosition(media,position,request);await media.play()
       }
@@ -925,7 +973,7 @@ async function openMV(song){
   if(index===current)return setPlaybackMode('video')
   playbackMode='video'
   savePlaybackPreferences()
-  return play(index)
+  return play(index,{part:0})
 }
 mvVideo.onended=()=>{if(playbackMode==='video')next(true)}
 $('mvClose').onclick=()=>setPlaybackMode('audio')
