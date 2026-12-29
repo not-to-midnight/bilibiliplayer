@@ -198,35 +198,48 @@ fn apply_theme(ctx: &egui::Context) {
     });
 }
 
-/// egui 默认字体不含中文，从系统字体目录加载一个中文字体作为回退。
+/// 字体回退链：中文（simhei）→ 符号（seguisym）→ emoji（egui 默认 NotoEmoji）。
+/// egui 默认字体不含中文，之前只加载了 simhei，导致 emoji/符号（⏸⏭⏮▶♪ 等）显示成方块。
 fn install_cjk_fonts(ctx: &egui::Context) {
-    // 优先单文件 ttf（ab_glyph 对 ttc 集合的解析在某些环境下会失败/崩溃）
-    for path in [
-        r"C:\Windows\Fonts\simhei.ttf",
-        r"C:\Windows\Fonts\msyh.ttc",
-        r"C:\Windows\Fonts\simsun.ttc",
+    let mut fonts = egui::FontDefinitions::default();
+    // 中文主字体
+    for (key, path) in [
+        ("cjk", r"C:\Windows\Fonts\simhei.ttf"),
+        ("cjk", r"C:\Windows\Fonts\msyh.ttc"),
+        ("cjk", r"C:\Windows\Fonts\simsun.ttc"),
     ] {
         if let Ok(bytes) = std::fs::read(path) {
-            // 先验证字体能否被解析，解析失败就跳过（避免 egui panic）
             if ab_glyph_ok(&bytes) {
-                let mut fonts = egui::FontDefinitions::default();
-                fonts
-                    .font_data
-                    .insert("cjk".to_owned(), std::sync::Arc::new(egui::FontData::from_owned(bytes)));
-                fonts
-                    .families
-                    .entry(egui::FontFamily::Proportional)
-                    .or_default()
-                    .insert(0, "cjk".to_owned());
-                fonts
-                    .families
-                    .entry(egui::FontFamily::Monospace)
-                    .or_default()
-                    .push("cjk".to_owned());
-                ctx.set_fonts(fonts);
-                return;
+                fonts.font_data.insert(key.to_owned(), std::sync::Arc::new(egui::FontData::from_owned(bytes)));
+                break;
             }
         }
+    }
+    // 符号字体（覆盖 ⏸⏭⏮▶▾●─♪♫🔍🔊🔇 等）
+    if let Ok(bytes) = std::fs::read(r"C:\Windows\Fonts\seguisym.ttf") {
+        if ab_glyph_ok(&bytes) {
+            fonts.font_data.insert("sym".to_owned(), std::sync::Arc::new(egui::FontData::from_owned(bytes)));
+        }
+    }
+    // emoji 字体
+    if let Ok(bytes) = std::fs::read(r"C:\Windows\Fonts\seguiemj.ttf") {
+        if ab_glyph_ok(&bytes) {
+            fonts.font_data.insert("emoji".to_owned(), std::sync::Arc::new(egui::FontData::from_owned(bytes)));
+        }
+    }
+    if fonts.font_data.contains_key("cjk") {
+        let fam = fonts.families.entry(egui::FontFamily::Proportional).or_default();
+        // 中文放最前，其次符号、emoji，最后是 egui 自带的拉丁字体
+        let mut chain = vec!["cjk".to_owned()];
+        if fonts.font_data.contains_key("sym") { chain.push("sym".to_owned()); }
+        if fonts.font_data.contains_key("emoji") { chain.push("emoji".to_owned()); }
+        for existing in fam.iter() {
+            if !chain.contains(existing) { chain.push(existing.clone()); }
+        }
+        *fam = chain;
+        let mono = fonts.families.entry(egui::FontFamily::Monospace).or_default();
+        mono.push("cjk".to_owned());
+        ctx.set_fonts(fonts);
     }
 }
 
@@ -306,22 +319,19 @@ impl eframe::App for AppState {
                 .fill(Color32::from_rgb(20, 23, 34))
                 .inner_margin(egui::Margin::symmetric(20, 14)),
         ).show(ctx, |ui| {
+            // 第一行：封面 + 曲名/状态 + 控制按钮
             ui.horizontal(|ui| {
-                if ui.add(egui::Button::new(RichText::new(if self.player.playing { "⏸" } else { "▶" }).size(20.0).color(Color32::WHITE))
-                    .fill(Color32::from_rgb(251, 114, 153)).corner_radius(26.0).min_size(egui::vec2(48.0, 48.0))).clicked() {
-                    if self.player.playing { self.player.pause() } else { self.player.play() }
-                }
-                if ui.add(egui::Button::new("⏮").frame(false)).clicked() {
-                    if let Some(c) = self.current { if c > 0 { self.play_index(c - 1) } }
-                }
-                if ui.add(egui::Button::new("⏭").frame(false)).clicked() {
-                    if let Some(n) = self.next_index() { self.next_up = None; self.play_index(n) }
-                }
+                // 封面占位方块（渐变感）
+                let (rect, _) = ui.allocate_exact_size(egui::vec2(52.0, 52.0), egui::Sense::hover());
+                ui.painter().rect_filled(rect, 10.0, Color32::from_rgb(60, 50, 84));
+                ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "♪",
+                    egui::FontId::proportional(22.0), Color32::from_rgb(251, 190, 214));
+                ui.add_space(6.0);
                 ui.vertical(|ui| {
                     ui.label(RichText::new(match self.current {
                         Some(i) => self.queue.get(i).map(|s| s.display_title(self.active_part)).unwrap_or_default(),
                         None => "未在播放".into(),
-                    }).size(14.0).strong().color(Color32::from_rgb(240, 242, 248)));
+                    }).size(15.0).strong().color(Color32::from_rgb(240, 242, 248)));
                     ui.label(RichText::new(&self.status).size(11.0).color(Color32::from_rgb(140, 146, 160)));
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -329,9 +339,7 @@ impl eframe::App for AppState {
                         self.muted = !self.muted;
                         self.player.set_volume(if self.muted { 0.0 } else { self.volume });
                     }
-                    if ui.add(egui::Slider::new(&mut self.volume, 0.0..=1.0).show_value(false)).changed() {
-                        self.player.set_volume(self.volume);
-                    }
+                    ui.add(egui::Slider::new(&mut self.volume, 0.0..=1.0).show_value(false));
                     if ui.add(egui::Button::new(format!("{} ▾", self.order.label())).corner_radius(16.0)).clicked() {
                         self.order = match self.order {
                             Order::Sequential => Order::Shuffle,
@@ -340,9 +348,30 @@ impl eframe::App for AppState {
                             Order::Single => Order::Sequential,
                         };
                     }
-                    ui.label(RichText::new(format!("{} / {}", fmt_time(self.player.get_pos().as_secs()), fmt_time(self.total_duration)))
-                        .size(12.0).color(Color32::from_rgb(160, 166, 180)));
                 });
+            });
+            ui.add_space(4.0);
+            // 第二行：进度条（可拖动跳转）
+            ui.horizontal(|ui| {
+                if ui.add(egui::Button::new(RichText::new(if self.player.playing { "⏸" } else { "▶" }).size(18.0).color(Color32::WHITE))
+                    .fill(Color32::from_rgb(251, 114, 153)).corner_radius(22.0).min_size(egui::vec2(42.0, 42.0))).clicked() {
+                    if self.player.playing { self.player.pause() } else { self.player.play() }
+                }
+                if ui.add(egui::Button::new("⏮").frame(false)).clicked() {
+                    if let Some(c) = self.current { if c > 0 { self.play_index(c - 1) } }
+                }
+                if ui.add(egui::Button::new("⏭").frame(false)).clicked() {
+                    if let Some(n) = self.next_index() { self.next_up = None; self.play_index(n) }
+                }
+                ui.label(RichText::new(fmt_time(self.player.get_pos().as_secs())).size(11.0).color(Color32::from_rgb(160, 166, 180)));
+                let total = self.total_duration.max(1) as f64;
+                let mut progress = (self.player.get_pos().as_secs_f64() / total).clamp(0.0, 1.0) as f32;
+                let bar = ui.add(egui::Slider::new(&mut progress, 0.0..=1.0).show_value(false).trailing_fill(true));
+                if bar.changed() {
+                    let secs = (progress as f64 * self.total_duration as f64) as u64;
+                    self.player.try_seek(Duration::from_secs(secs));
+                }
+                ui.label(RichText::new(fmt_time(self.total_duration)).size(11.0).color(Color32::from_rgb(160, 166, 180)));
             });
         });
 
@@ -360,8 +389,12 @@ impl eframe::App for AppState {
             });
             ui.add_space(8.0);
             let q = self.search.to_lowercase();
+            // 不克隆整个队列（126 首 × 每帧克隆会让 UI 卡顿/「播放慢」）
+            let mut clicked: Option<usize> = None;
+            let mut clicked_part: Option<(usize, usize)> = None;
+            let mut toggle_expand: Option<usize> = None;
             egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| {
-                for (i, song) in self.queue.clone().iter().enumerate() {
+                for (i, song) in self.queue.iter().enumerate() {
                     if !q.is_empty() && !song.title.to_lowercase().contains(&q) && !song.author.to_lowercase().contains(&q) { continue; }
                     let playing = self.current == Some(i);
                     let bg = if playing { Color32::from_rgb(255, 236, 243) } else { Color32::TRANSPARENT };
@@ -376,7 +409,7 @@ impl eframe::App for AppState {
                             if song.is_collection() {
                                 if ui.add(egui::Button::new(RichText::new(format!("▾ {} 小节", song.parts.len())).size(11.0).color(Color32::from_rgb(133, 97, 181)))
                                     .fill(Color32::from_rgb(243, 236, 255)).corner_radius(12.0)).clicked() {
-                                    if self.expanded == Some(i) { self.expanded = None } else { self.expanded = Some(i) }
+                                    toggle_expand = Some(i);
                                 }
                             }
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -385,9 +418,9 @@ impl eframe::App for AppState {
                             });
                         });
                     }).response;
-                    if ui.interact(row.rect, egui::Id::new(("song", i)), egui::Sense::click()).clicked() {
-                        self.play_index(i);
-                    }
+                    let row_resp = ui.interact(row.rect, egui::Id::new(("song", i)), egui::Sense::click());
+                    if row_resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
+                    if row_resp.clicked() { clicked = Some(i); }
                     if self.expanded == Some(i) {
                         for pi in 0..song.parts.len() {
                             let p = &song.parts[pi];
@@ -400,12 +433,20 @@ impl eframe::App for AppState {
                                     });
                                 }).response;
                             if ui.interact(d.rect, egui::Id::new(("part", i, pi)), egui::Sense::click()).clicked() {
-                                self.current = Some(i); self.active_part = pi; self.start_current();
+                                clicked_part = Some((i, pi));
                             }
                         }
                     }
                 }
             });
+            if let Some(i) = toggle_expand {
+                self.expanded = if self.expanded == Some(i) { None } else { Some(i) };
+            }
+            if let Some((i, pi)) = clicked_part {
+                self.current = Some(i); self.active_part = pi; self.start_current();
+            } else if let Some(i) = clicked {
+                self.play_index(i);
+            }
         });
 
         if self.login_open { self.login_window(ctx); }

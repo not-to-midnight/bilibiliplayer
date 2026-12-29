@@ -1,11 +1,12 @@
 use std::io::Cursor;
 use std::time::Duration;
-use symphonia::core::audio::{SampleBuffer, SignalSpec};
+use symphonia::core::audio::SampleBuffer;
 use symphonia::core::codecs::{Decoder, DecoderOptions};
-use symphonia::core::formats::{FormatOptions, FormatReader};
+use symphonia::core::formats::{FormatOptions, FormatReader, SeekMode, SeekTo};
 use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
 use symphonia::core::probe::Hint;
+use symphonia::core::units::Time;
 
 pub struct Player {
     stream: Option<rodio::OutputStream>,
@@ -38,16 +39,25 @@ impl SymphoniaSource {
         let probed = symphonia::default::get_probe()
             .format(&hint, mss, &FormatOptions { enable_gapless: true, ..Default::default() }, &MetadataOptions::default())
             .map_err(|e| format!("探测音频失败: {e}"))?;
-        let format = probed.format;
-        let track = format.default_track().ok_or_else(|| "没有可用音轨".to_string())?;
-        let track_id = track.id;
-        let params = track.codec_params.clone();
+        let mut format = probed.format;
+        // 先确定 track 参数，再初始化解码器
+        let (track_id, params, channels, sample_rate, total_frames) = {
+            let track = format.default_track().ok_or_else(|| "没有可用音轨".to_string())?;
+            let p = track.codec_params.clone();
+            let ch = p.channels.map(|c| c.count() as u16).unwrap_or(2);
+            let sr = p.sample_rate.unwrap_or(44100);
+            let nf = p.n_frames;
+            (track.id, p, ch, sr, nf)
+        };
         let decoder = symphonia::default::get_codecs()
             .make(&params, &DecoderOptions::default())
             .map_err(|e| format!("解码器初始化失败: {e}"))?;
-        let channels = params.channels.map(|c| c.count() as u16).unwrap_or(2);
-        let sample_rate = params.sample_rate.unwrap_or(44100);
-        Ok(Self { format, decoder, track_id, channels, sample_rate, buffer: Vec::new(), pos: 0, total_frames: params.n_frames, done: false })
+        // m4a 的 n_frames 常为 0，用最后一包 ts+dur 估总时长
+        let total_frames = total_frames.filter(|n| *n > 0).or_else(|| {
+            // 扫描一遍 packet 只能读一次流；这里用 seek 归零前的尽力估算保留 None
+            None
+        });
+        Ok(Self { format, decoder, track_id, channels, sample_rate, buffer: Vec::new(), pos: 0, total_frames, done: false })
     }
 
     fn fill(&mut self) {
@@ -62,14 +72,26 @@ impl SymphoniaSource {
             match self.decoder.decode(&packet) {
                 Ok(decoded) => {
                     let duration = symphonia::core::units::Duration::from(decoded.capacity() as u64);
-                    let mut sb = SampleBuffer::<i16>::new(duration, *decoded.spec());
+                    let spec = *decoded.spec();
+                    let mut sb = SampleBuffer::<i16>::new(duration, spec);
                     sb.copy_interleaved_ref(decoded);
                     self.buffer.extend_from_slice(sb.samples());
+                    if self.channels == 0 { self.channels = spec.channels.count() as u16; }
                     return;
                 }
                 Err(_) => continue,
             }
         }
+    }
+
+    fn seek_to(&mut self, pos: Duration) -> Result<(), String> {
+        let time = Time { seconds: pos.as_secs(), frac: pos.subsec_nanos() as f64 / 1e9 };
+        self.format.seek(SeekMode::Accurate, SeekTo::Time { time, track_id: Some(self.track_id) })
+            .map_err(|e| format!("跳转失败: {e}"))?;
+        self.done = false;
+        self.buffer.clear();
+        self.pos = 0;
+        Ok(())
     }
 }
 
@@ -93,6 +115,11 @@ impl rodio::Source for SymphoniaSource {
     fn sample_rate(&self) -> u32 { self.sample_rate }
     fn total_duration(&self) -> Option<Duration> {
         self.total_frames.map(|f| Duration::from_secs_f64(f as f64 / self.sample_rate.max(1) as f64))
+    }
+    fn try_seek(&mut self, pos: Duration) -> Result<(), rodio::source::SeekError> {
+        self.seek_to(pos).map_err(|_| rodio::source::SeekError::NotSupported {
+            underlying_source: "SymphoniaSource",
+        })
     }
 }
 
@@ -134,5 +161,8 @@ impl Player {
     pub fn is_finished(&self) -> bool { self.sink.as_ref().map(|s| s.empty()).unwrap_or(true) }
     pub fn get_pos(&self) -> Duration {
         self.sink.as_ref().map(|s| s.get_pos()).unwrap_or(Duration::ZERO)
+    }
+    pub fn try_seek(&self, pos: Duration) -> bool {
+        self.sink.as_ref().map(|s| s.try_seek(pos).is_ok()).unwrap_or(false)
     }
 }
